@@ -133,7 +133,7 @@ For each non-integration task:
    - `**/data/models/*.ts`, `**/data/enums/*.ts`, `**/data/schemas/*.ts`, `**/data/infrastructure/*Service.ts`, `**/data/queries/*Queries.ts`, `**/data/mappers/*.ts` → Data layer → Qwen3.6
    - `**/feature/**`, `**/ui/**` → UI component → Qwen3.6 (with Sonnet fallback)
    - Tasks the plan explicitly marks as "integration" → Opus agent
-   - Multi-file tasks within same domain/layer → dispatch as one Qwen3.6 task, **up to ~7 files per dispatch for mechanical/pattern-following changes** (7-file scope timing was ~135s on the previous Gemma default; expect roughly 2× faster on Qwen3.6 — to be re-validated). For non-mechanical tasks (new architecture, complex refactors) keep batches smaller. Cross-layer → split into sub-tasks.
+   - Multi-file tasks within same domain/layer → dispatch as one Qwen3.6 task, **up to ~7 files per dispatch for mechanical/pattern-following changes** (Qwen3.6 empirical baseline 2026-05-05: 7 files / ~150 LOC clean-impl in **~55s wall time**, status DONE with 4-7 minor TS errors typically auto-fixed via Sonnet micro-fix in ~30-60s — total per dispatch ~90s. Old Gemma default was ~135s for the same scope). For non-mechanical tasks (new architecture, complex refactors) keep batches smaller. Cross-layer → split into sub-tasks.
 
 2. **Select reference files** using graph-first algorithm:
    - Use `semantic_search_nodes_tool` to find a similar existing file (same type, different domain)

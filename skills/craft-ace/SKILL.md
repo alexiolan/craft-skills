@@ -14,7 +14,7 @@ Full design-first pipeline with Qwen3.6 as the primary implementer and reviewer.
 ## How this wrapper works
 
 This wrapper writes a profile marker, then delegates to the canonical craft pipeline. The `claude+ace` profile triggers:
-- Qwen3.6 replaces Opus/Sonnet for spec and plan reviews (review loops, max 4 rounds)
+- Qwen3.6 replaces Opus/Sonnet for spec and plan reviews (fixed two-pass with consensus consolidation)
 - Qwen3.6 handles all implementation tasks (data layer + UI)
 - Sonnet fallback for failed local-LLM UI tasks
 - Opus handles integration/wiring tasks only
