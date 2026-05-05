@@ -121,19 +121,19 @@ Use `default` for all tasks when authenticated via `codex login` (ChatGPT auth).
 
 | Task Type | Executor |
 |---|---|
-| Data layer (types, services, queries, schemas, enums, mappers) | **Gemma** via `llm-implement.sh` |
-| UI components (feature components, reusable UI) | **Gemma** via `llm-implement.sh` → Sonnet fallback |
+| Data layer (types, services, queries, schemas, enums, mappers) | **Qwen3.6** via `llm-implement.sh` |
+| UI components (feature components, reusable UI) | **Qwen3.6** via `llm-implement.sh` → Sonnet fallback |
 | Integration (wiring, routing, cross-component state) | Claude **opus** (unchanged) |
 
-**Dispatching a Gemma task (when `CRAFT_PROFILE` is `claude+ace`):**
+**Dispatching a local-LLM task (when `CRAFT_PROFILE` is `claude+ace`):**
 
 For each non-integration task:
 
 1. **Classify** the task by target file path:
-   - `**/data/models/*.ts`, `**/data/enums/*.ts`, `**/data/schemas/*.ts`, `**/data/infrastructure/*Service.ts`, `**/data/queries/*Queries.ts`, `**/data/mappers/*.ts` → Data layer → Gemma
-   - `**/feature/**`, `**/ui/**` → UI component → Gemma (with Sonnet fallback)
+   - `**/data/models/*.ts`, `**/data/enums/*.ts`, `**/data/schemas/*.ts`, `**/data/infrastructure/*Service.ts`, `**/data/queries/*Queries.ts`, `**/data/mappers/*.ts` → Data layer → Qwen3.6
+   - `**/feature/**`, `**/ui/**` → UI component → Qwen3.6 (with Sonnet fallback)
    - Tasks the plan explicitly marks as "integration" → Opus agent
-   - Multi-file tasks within same domain/layer → dispatch as one Gemma task, **up to ~7 files per dispatch for mechanical/pattern-following changes** (validated empirically: 7-file scope completes in ~135s with clean TS, ~92k prompt tokens). For non-mechanical tasks (new architecture, complex refactors) keep batches smaller. Cross-layer → split into sub-tasks.
+   - Multi-file tasks within same domain/layer → dispatch as one Qwen3.6 task, **up to ~7 files per dispatch for mechanical/pattern-following changes** (7-file scope timing was ~135s on the previous Gemma default; expect roughly 2× faster on Qwen3.6 — to be re-validated). For non-mechanical tasks (new architecture, complex refactors) keep batches smaller. Cross-layer → split into sub-tasks.
 
 2. **Select reference files** using graph-first algorithm:
    - Use `semantic_search_nodes_tool` to find a similar existing file (same type, different domain)
@@ -150,7 +150,7 @@ For each non-integration task:
    bash "$CRAFT_SCRIPTS/llm-implement.sh" "$PWD/.llm-task-<task-id>.txt" "$PWD" "<allowed-files-comma-separated>" <ref-file-1> <ref-file-2>
    ```
 
-   **Pre-dispatch routing check (`routing_hint`):** The script does a file-size precheck and emits `routing_hint: "consider-sonnet"` in the output JSON when a single allowed file exceeds 480 LOC or combined ref+allowed exceeds 2500 LOC. **Strongly prefer routing such tasks to a Sonnet agent up front instead of dispatching to Gemma** — empirically Gemma times out on single 491-LOC in-place refactors. To check the hint without paying the dispatch cost, you can run a `wc -l` of the allowed files yourself before calling the script:
+   **Pre-dispatch routing check (`routing_hint`):** The script does a file-size precheck and emits `routing_hint: "consider-sonnet"` in the output JSON when a single allowed file exceeds 480 LOC or combined ref+allowed exceeds 2500 LOC. **Strongly prefer routing such tasks to a Sonnet agent up front instead of dispatching locally** — the 480-LOC threshold was empirically validated against Gemma (timed out on single 491-LOC in-place refactors); Qwen3.6 may handle larger files but the threshold has not yet been re-tuned. To check the hint without paying the dispatch cost, you can run a `wc -l` of the allowed files yourself before calling the script:
 
    ```bash
    # Quick check before dispatch — sum LOC of allowed files
@@ -160,7 +160,7 @@ For each non-integration task:
    echo "$total"
    ```
 
-   If any single allowed file is >480 LOC, skip Gemma and dispatch to Sonnet directly. Document the choice in `.shared-state.md` notes.
+   If any single allowed file is >480 LOC, skip the local LLM and dispatch to Sonnet directly. Document the choice in `.shared-state.md` notes.
 
 6. **Parse JSON output** and route by status:
 
@@ -168,42 +168,42 @@ For each non-integration task:
    |---|---|---|
    | `DONE` | `none` | Run auto-fix first (see below), then `npx tsc --noEmit` + `npm run lint`. Clean → accept. Remaining errors → dispatch Sonnet micro-fix agent |
    | `DONE_WITH_CONCERNS` | `minor` | Run auto-fix first (see below), then check. Remaining errors → dispatch Sonnet micro-fix agent (sonnet model, inline prompt: "Fix the following lint/tsc errors. Make minimal changes. Reference: {ref-file}. Errors: {lint-output}. Files: {file-list}") |
-   | `DONE_WITH_CONCERNS` | `major` | Dispatch Sonnet full redo agent (sonnet model, same task + reference files + Gemma's written files as context) |
-   | `NEEDS_CONTEXT` | any | Add missing context to task file, re-dispatch to Gemma (once). Second failure → Sonnet full redo |
+   | `DONE_WITH_CONCERNS` | `major` | Dispatch Sonnet full redo agent (sonnet model, same task + reference files + local LLM's written files as context) |
+   | `NEEDS_CONTEXT` | any | Add missing context to task file, re-dispatch to Qwen3.6 (once). Second failure → Sonnet full redo |
    | `BLOCKED` | any | Dispatch Sonnet full redo agent |
 
    **Auto-fix step (for `DONE` and `DONE_WITH_CONCERNS` with severity `minor`):**
 
-   Gemma consistently produces minor lint issues (import ordering, whitespace artifacts) that are trivially auto-fixable. Run this before checking for errors — only escalate to Sonnet if auto-fix doesn't resolve them:
+   Local-LLM output consistently has minor lint issues (import ordering, whitespace artifacts) that are trivially auto-fixable. Run this before checking for errors — only escalate to Sonnet if auto-fix doesn't resolve them:
 
    ```bash
    npx eslint --fix <changed-files> 2>/dev/null
    npx prettier --write <changed-files> 2>/dev/null
    ```
 
-7. **Update shared state** on Gemma's behalf: parse `files_changed`, `exports_added`, `notes`, and **`deviations`** from JSON and append to `.shared-state.md`. Mandatory: if `deviations` is non-empty, copy the text into a new entry under `## Notes & Warnings` so future agents (and the integration review in Step 3) see it. A non-empty `deviations` field means Gemma diverged from the task — review the divergence before continuing.
+7. **Update shared state** on the local LLM's behalf: parse `files_changed`, `exports_added`, `notes`, and **`deviations`** from JSON and append to `.shared-state.md`. Mandatory: if `deviations` is non-empty, copy the text into a new entry under `## Notes & Warnings` so future agents (and the integration review in Step 3) see it. A non-empty `deviations` field means the model diverged from the task — review the divergence before continuing.
 
 8. **Log dispatch result** in shared state under `## LLM Dispatch Log`:
    ```
-   - Task <id> (<description>): GEMMA → <status> [→ SONNET <action>] ✓
+   - Task <id> (<description>): LLM → <status> [→ SONNET <action>] ✓
    ```
 
-9. **Log Sonnet escalations** (for future Gemma improvements):
+9. **Log Sonnet escalations** (for future local-LLM tuning):
 
-   Whenever you escalate to Sonnet (micro-fix or full redo), append a line to `.gemma-escalations.log` at project root:
+   Whenever you escalate to Sonnet (micro-fix or full redo), append a line to `.gemma-escalations.log` at project root (file name kept for log continuity across model swaps):
    ```
-   <ISO-timestamp> | <task-id> | <gemma-status> | <gemma-severity> | <reason-category> | <files-touched>
+   <ISO-timestamp> | <task-id> | <llm-status> | <llm-severity> | <reason-category> | <files-touched>
    ```
 
    Reason categories (use the most specific that applies):
-   - `prop-name-mismatch` — Gemma used wrong prop name (e.g. `status` vs `fulfillmentStatus`)
+   - `prop-name-mismatch` — model used wrong prop name (e.g. `status` vs `fulfillmentStatus`)
    - `enum-member-missing` — referenced enum/constant member that doesn't exist
    - `import-default-vs-named` — wrong import style (`{X}` vs `X`)
    - `missing-barrel-export` — imported from `domain/X/ui` but component not re-exported there
    - `wrong-type-shape` — passed wrong shape to a typed param
    - `missing-translation-key` — used i18n key that doesn't exist
    - `lint-not-autofixable` — lint error eslint --fix couldn't resolve
-   - `task-misunderstood` — Gemma did wrong thing entirely
+   - `task-misunderstood` — model did wrong thing entirely
    - `truncation` — STATUS block missing/malformed (JSON-schema fallback didn't help)
    - `other` — describe in <reason-category> field
 
@@ -212,7 +212,7 @@ For each non-integration task:
 10. **Clean up**: Delete `.llm-task-<task-id>.txt`
 
 **Hard rules:**
-1. UI components always stay on Claude in `claude+codex` profiles. In `claude+ace`, Gemma gets first shot with Sonnet fallback.
+1. UI components always stay on Claude in `claude+codex` profiles. In `claude+ace`, the local LLM (Qwen3.6) gets first shot with Sonnet fallback.
 2. Integration tasks always stay on Claude opus. Multi-file reasoning is Claude's strength.
 3. When dispatching Claude agents, always specify the `model` parameter explicitly.
 
@@ -335,7 +335,7 @@ esac
 
 Run this with Bash tool `timeout: 90000` (90s, NOT the old 300s). If it returns within budget, use the findings.
 
-**B2 — Per-file fallback (if B1 timed out or errored).** Iterate over the "Created / Modified Files" section in `.shared-state.md` and run a focused single-file review for each via `llm-review.sh` (sequential — Gemma can't reliably handle parallel LM Studio requests):
+**B2 — Per-file fallback (if B1 timed out or errored).** Iterate over the "Created / Modified Files" section in `.shared-state.md` and run a focused single-file review for each via `llm-review.sh` (sequential — LM Studio doesn't reliably handle concurrent requests against a single loaded model):
 
 ```bash
 CRAFT_SCRIPTS=$(find ~/.claude/plugins -name "llm-review.sh" -path "*/craft-skills/*" -exec dirname {} \; 2>/dev/null | head -1)
@@ -432,7 +432,7 @@ Based on the returned `next` field:
 
 ## Step 3.8: Reuse / Simplify Audit (auto)
 
-Before verification, invoke `craft-skills:simplify` via the Skill tool on the changed files listed in `.shared-state.md`. This catches duplication and premature abstractions that slipped past Gemma reviews and graph analysis — the specific class of miss that pre-implementation prior-art scans can't catch (e.g. a util I typed verbatim that happens to match a shared util the planner didn't flag).
+Before verification, invoke `craft-skills:simplify` via the Skill tool on the changed files listed in `.shared-state.md`. This catches duplication and premature abstractions that slipped past local-LLM reviews and graph analysis — the specific class of miss that pre-implementation prior-art scans can't catch (e.g. a util I typed verbatim that happens to match a shared util the planner didn't flag).
 
 The simplify skill will:
 1. Analyze the changed files with graph + LLM (or fall back to reading them directly)
@@ -465,5 +465,5 @@ After a successful build:
 
 1. Delete `.shared-state.md`
 2. Delete `.craft-profile` (if it exists — may be missing when `develop` is invoked standalone)
-3. Delete `.llm-task-*.txt` files (if any remain from Gemma dispatch)
+3. Delete `.llm-task-*.txt` files (if any remain from local-LLM dispatch)
 4. Report a summary of all changes made, files created/modified, and any decisions worth noting

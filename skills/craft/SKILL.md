@@ -216,7 +216,7 @@ Review the spec with fresh eyes:
 
 **Profile gate — `claude+ace`:**
 
-When `CRAFT_PROFILE` is `claude+ace`, SKIP the opus agent spec review below. Instead, run Gemma in a review loop:
+When `CRAFT_PROFILE` is `claude+ace`, SKIP the opus agent spec review below. Instead, run Qwen3.6 in a review loop:
 
 ```bash
 CRAFT_PROFILE=$(cat .craft-profile 2>/dev/null || echo "claude")
@@ -226,18 +226,18 @@ if [ "$CRAFT_PROFILE" = "claude+ace" ]; then
 fi
 ```
 
-**Review loop:** Since Gemma is local and free, run a review loop instead of a single pass:
+**Review loop:** Since the local LLM is free, run a review loop instead of a single pass:
 1. Run `llm-review.sh` with the spec file
 2. Triage findings — fix confirmed issues in the spec
 3. Re-run `llm-review.sh` on the updated spec
 4. Stop when **either** of these is true (whichever comes first):
    - **2 consecutive clean rounds** ("No confirmed issues found" twice in a row) — high confidence the spec is stable
    - **4 fix rounds total** — diminishing-returns ceiling, prevents infinite loops on wording nits
-5. If Gemma flips on the same wording across rounds (clean → finding → clean for the same item), stop after the second oscillation and treat the spec as approved.
+5. If the model flips on the same wording across rounds (clean → finding → clean for the same item), stop after the second oscillation and treat the spec as approved.
 
-**Rationale:** The older "max 4 rounds" guidance was too aggressive — empirically Gemma often reopens spec wording details after one clean pass but stabilizes by the second. Going beyond ~6 rounds total has near-zero ROI. Adding `security/safety` to the review prompt catches SSRF / injection / DoS issues in the spec phase, where they're cheapest to fix.
+**Rationale:** The older "max 4 rounds" guidance was too aggressive — empirically (Gemma era) the local reviewer often reopens spec wording details after one clean pass but stabilizes by the second. Going beyond ~6 rounds total has near-zero ROI. Adding `security/safety` to the review prompt catches SSRF / injection / DoS issues in the spec phase, where they're cheapest to fix.
 
-After the loop completes, skip directly to Step 1.11 (user review). Do NOT dispatch the opus agent or the parallel LLM review — Gemma handles both roles.
+After the loop completes, skip directly to Step 1.11 (user review). Do NOT dispatch the opus agent or the parallel LLM review — Qwen3.6 handles both roles.
 
 For all other profiles, proceed with the existing behavior below.
 
@@ -309,7 +309,7 @@ Break into bite-sized tasks (2-5 minutes each):
 
 **Profile gate — `claude+ace`:**
 
-When `CRAFT_PROFILE` is `claude+ace`, SKIP the sonnet agent plan review below. Instead, run Gemma in a review loop:
+When `CRAFT_PROFILE` is `claude+ace`, SKIP the sonnet agent plan review below. Instead, run Qwen3.6 in a review loop:
 
 ```bash
 CRAFT_PROFILE=$(cat .craft-profile 2>/dev/null || echo "claude")

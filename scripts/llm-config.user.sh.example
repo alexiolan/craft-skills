@@ -1,0 +1,52 @@
+#!/bin/bash
+# ============================================================================
+# Personal LLM overrides — local copy, not committed to git.
+# ============================================================================
+# Copy this file to `llm-config.user.sh` and uncomment any line below to pin
+# a value without modifying the tracked `llm-config.sh`.
+#
+#   cp scripts/llm-config.user.sh.example scripts/llm-config.user.sh
+#
+# Common reasons to use this:
+#   - You run a different model than the team default
+#   - You want to experiment with sampling parameters without committing
+#   - Your hardware can't fit the default 256K context window
+#   - You point at a remote LM Studio instance
+#
+# ─── Priority pattern ──────────────────────────────────────────────────────
+# Two ways to write each override:
+#
+#   export LLM_TOP_K="${LLM_TOP_K:-30}"   ← per-call env vars CAN override
+#                                           (recommended pattern — most flexible)
+#
+#   export LLM_TOP_K=30                   ← UNCONDITIONAL pin, beats env vars
+#                                           (use only when you really want
+#                                           to ignore --env overrides)
+#
+# All examples below use the recommended `${VAR:-…}` pattern so that one-off
+# experiments via env vars still work, e.g.:
+#
+#   LLM_TOP_K=50 bash scripts/llm-review.sh foo.ts   # this 50 wins
+# ============================================================================
+
+# --- Use a different model ---------------------------------------------------
+# export LLM_MODEL="${LLM_MODEL:-qwen/qwen3-coder-30b-a3b}"
+# export LLM_MODEL="${LLM_MODEL:-google/gemma-4-26b-a4b}"
+
+# --- Smaller context for low-VRAM hardware ----------------------------------
+# export LLM_CONTEXT_LENGTH="${LLM_CONTEXT_LENGTH:-131072}"
+# export LLM_CONTEXT_LENGTH="${LLM_CONTEXT_LENGTH:-65536}"
+
+# --- Custom LM Studio endpoint -----------------------------------------------
+# export LLM_URL="${LLM_URL:-http://192.168.1.42:1234}"
+
+# --- Sampling experiments ----------------------------------------------------
+# export LLM_TEMPERATURE="${LLM_TEMPERATURE:-0.7}"      # warmer, Qwen non-thinking default
+# export LLM_TOP_K="${LLM_TOP_K:-40}"                   # broader (Qwen thinking rec is 20)
+# export LLM_PRESENCE_PENALTY="${LLM_PRESENCE_PENALTY:-1.5}"  # for general tasks (default 0 is for code)
+
+# --- Smaller token budgets if you hit VRAM pressure --------------------------
+# export LLM_MAX_TOKENS_AGENT="${LLM_MAX_TOKENS_AGENT:-16384}"
+# export LLM_MAX_TOKENS_IMPLEMENT="${LLM_MAX_TOKENS_IMPLEMENT:-24576}"
+# export LLM_MAX_TOKENS_REVIEW="${LLM_MAX_TOKENS_REVIEW:-32768}"
+# export LLM_MAX_TOKENS_ANALYZE="${LLM_MAX_TOKENS_ANALYZE:-32768}"

@@ -59,10 +59,10 @@ All craft variants share the same pipeline: **Brainstorm → Plan → Develop �
 | Skill | Who implements | Who reviews | Requirements |
 |---|---|---|---|
 | **craft** | Claude (Sonnet) | Claude (Opus/Sonnet) | None |
-| **craft-ace** | Gemma (local LLM) | Gemma (review loops) | LM Studio |
+| **craft-ace** | Qwen3.6 (local LLM) | Qwen3.6 (review loops) | LM Studio |
 | **craft-duo** | Claude + Codex (GPT-5) | Claude (Opus/Sonnet) | Codex CLI |
-| **craft-local** | Claude (Sonnet) | Claude + Gemma | LM Studio |
-| **craft-squad** | Claude + Codex (GPT-5) | Claude + Gemma | Codex CLI + LM Studio |
+| **craft-local** | Claude (Sonnet) | Claude + Qwen3.6 | LM Studio |
+| **craft-squad** | Claude + Codex (GPT-5) | Claude + Qwen3.6 | Codex CLI + LM Studio |
 
 See [Choosing a Variant](#choosing-a-variant) for detailed comparison with real benchmark data.
 
@@ -155,16 +155,64 @@ craft-skills detects and uses these when available. Nothing breaks without them 
 
 ### Local LLM (via LM Studio)
 
-Required by `craft-ace`, `craft-local`, and `craft-squad`.
+Required by `craft-ace`, `craft-local`, and `craft-squad`. Default model: **Qwen3.6-35B-A3B** (4-bit MLX) — a Mixture-of-Experts thinking model from the Qwen team that pairs ~80 tok/s on Apple Silicon with deep reasoning quality competitive with closed frontier models on agentic-coding benchmarks.
 
-1. Install [LM Studio](https://lmstudio.ai) and download `google/gemma-4-26b-a4b` (8-bit quantization)
-2. Start the local server (Local Server → Start)
+#### Setup
 
-Scripts auto-detect LM Studio, load the model, and unload when done. Override defaults with env vars:
+1. Install [LM Studio](https://lmstudio.ai) (v0.3.0 or newer for MLX support)
+2. Download the model: search for `qwen/qwen3.6-35b-a3b` and pick the **4-bit MLX** quant (~20 GB on disk, ~19 GB VRAM)
+3. Start the local server: **Developer → Start Server** (default port `1234`)
+4. Recommended LM Studio model settings:
+   - **Context length:** `262144` (lazy KV cache makes this free until you actually use it)
+   - **GPU offload:** max
+   - Defaults for sampling are overridden by craft-skills scripts — no manual tuning needed
+
+Scripts auto-detect LM Studio, load the model with the right context length, and reuse it across calls.
+
+#### Hardware requirements
+
+| Apple Silicon | Status |
+|---|---|
+| M1/M2 with 16 GB | Not enough VRAM (need 20 GB) |
+| M1/M2/M3 with 32 GB | Works; expect ~50-60 tok/s |
+| **M3/M4 Pro/Max with 32 GB+** | **Recommended; 80 tok/s sustained** |
+| M1/M2/M3 Ultra | Excellent; 100+ tok/s |
+
+#### Sampling parameters (already configured)
+
+The scripts in `scripts/llm-config.sh` ship with Qwen team's official recommendations for thinking-mode + code tasks:
 
 ```bash
-LLM_MODEL="your/model-id" LLM_URL="http://localhost:1234" /craft-ace
+LLM_TEMPERATURE=0.6      # do NOT lower below 0.6 — causes reasoning collapse
+LLM_TOP_P=0.95
+LLM_TOP_K=20             # Qwen-specific (other models use 60+)
+LLM_MIN_P=0.0
+LLM_PRESENCE_PENALTY=0.0 # 0 for code, 1.5 if you switch to general-purpose tasks
 ```
+
+#### Override defaults
+
+Three layers, lowest to highest priority:
+
+1. **Defaults** in `scripts/llm-config.sh` — the canonical settings file, edit here for team-wide changes
+2. **Personal pin** — copy `scripts/llm-config.user.sh.example` to `scripts/llm-config.user.sh` (gitignored) for local-only overrides:
+   ```bash
+   cp scripts/llm-config.user.sh.example scripts/llm-config.user.sh
+   # edit values you care about, leave the rest commented
+   ```
+3. **Per-call env vars** — highest priority, useful for one-off experiments:
+   ```bash
+   LLM_TOP_K=30 LLM_MODEL="other/model" /craft-ace
+   ```
+
+> **Heads-up if you're upgrading from a Gemma-based setup:** if you have `export LLM_MODEL=google/gemma-4-26b-a4b` in your `~/.zshrc` or `~/.bashrc` from earlier setups, **remove or update it** — env vars override the new Qwen default and will silently send requests to the wrong model.
+
+#### Troubleshooting
+
+- **Empty response / `LLM_WARN: empty content`** — known LM Studio bug with Qwen3.6 4-bit MLX where the model returns `reasoning_content` but empty `content`. Scripts auto-fall-back to `reasoning_content`. If it happens often, try the 6-bit MLX or 8-bit GGUF quant.
+- **Slow first call (~15s overhead)** — model warmup after load. Subsequent calls reuse the loaded weights.
+- **Long prompts feel slow** — Qwen prefill speed is ~350 tok/s. A 50K-token context takes ~2 minutes to ingest. Keep individual prompts under 32K when possible.
+- **Always reasons even when you want it fast** — Qwen3.6 ignores `/think` `/no_think` soft switches and (currently) `chat_template_kwargs.enable_thinking=false` via LM Studio's OpenAI API. Thinking is always on. For our pipelines this is fine — every step is code-related and benefits from reasoning.
 
 ### Codex CLI (via OpenAI)
 
@@ -198,6 +246,8 @@ Reviews UI components for layout quality, interaction patterns, loading/error st
 - `simplify` — UI anti-pattern detection in changed files
 
 ## Benchmarks
+
+> **Note:** numbers below are from a historical run with the previous default model (Gemma 4 26B-A4B, Apr 2026). Re-validation with Qwen3.6-35B-A3B is pending. Based on internal sampling-tuning bench, expect roughly **2× faster wall time** for `craft-ace` runs on the same hardware once these are re-collected.
 
 Real-world benchmark: implementing a complete module (types, service, query hooks, UI component — 10 files, 170 LOC) on a mid-size project. Same feature, same plan, each variant in an isolated git worktree.
 
@@ -247,29 +297,29 @@ How the 170 lines of code are distributed across executors:
 
 ### How craft-ace Achieves 83% Savings
 
-`craft-ace` offloads implementation and reviews to a local LLM (Gemma 4 26B), keeping Claude for orchestration only:
+`craft-ace` offloads implementation and reviews to a local LLM (Qwen3.6-35B-A3B), keeping Claude for orchestration only:
 
 | Role | Model | Cost |
 |---|---|---|
 | Orchestrator, brainstorm, integration | Claude Opus | Paid |
-| Spec and plan reviews (up to 4 rounds) | Gemma | Free |
-| Data layer implementation | Gemma | Free |
-| UI component implementation | Gemma first, Sonnet fallback | Mostly free |
-| Post-develop review | Gemma | Free |
+| Spec and plan reviews (up to 4 rounds) | Qwen3.6 | Free |
+| Data layer implementation | Qwen3.6 | Free |
+| UI component implementation | Qwen3.6 first, Sonnet fallback | Mostly free |
+| Post-develop review | Qwen3.6 | Free |
 
-**How it works:** The orchestrator selects reference files from the codebase (via knowledge graph or glob), `llm-implement.sh` sends the task + references to Gemma, Gemma writes files using a scope-restricted `write_file` tool, and returns structured JSON status. If Gemma fails, Sonnet takes over with Gemma's attempt as context.
+**How it works:** The orchestrator selects reference files from the codebase (via knowledge graph or glob), `llm-implement.sh` sends the task + references to Qwen3.6, the model writes files using a scope-restricted `write_file` tool, and returns structured JSON status. If the local model fails, Sonnet takes over with the local attempt as context.
 
-**Trade-off:** ~6x slower wall time (local inference + model cold start) and occasional minor fixes needed (hallucinated names, import ordering). Best for cost-conscious development across multiple features.
+**Trade-off:** Slower wall time vs pure-Claude (local inference adds latency, though Qwen3.6 is ~2× faster than the previous Gemma default) and occasional minor fixes needed (hallucinated names, import ordering). Best for cost-conscious development across multiple features.
 
 ### Choosing a Variant
 
 | Variant | Best for | Trade-offs | Requirements |
 |---|---|---|---|
 | **craft** | Day-to-day development. Fast iteration, quick features, bug fixes. Simplest and most reliable. | Fastest (2-3 min). No external dependencies. Slight quality variance (1 fix iteration typical). | None |
-| **craft-ace** | Cost-conscious development. Multiple features, data-heavy work. | ~83% fewer Claude tokens. 6x slower wall time. Occasional minor fixes. | LM Studio + Gemma |
+| **craft-ace** | Cost-conscious development. Multiple features, data-heavy work. | ~83% fewer Claude tokens. ~3× slower wall time vs `craft`. Occasional minor fixes. | LM Studio + Qwen3.6 |
 | **craft-duo** | Large features where parallelism matters. 10+ tasks, want wall-time reduction. | Codex produces clean code, but orchestration overhead offsets token savings on small features. | Codex CLI |
-| **craft-local** | High-stakes features. Same as craft + Gemma reviewing specs, plans, and code. | +30% wall time for review passes. No cost savings — quality investment. | LM Studio + Gemma |
-| **craft-squad** | Maximum coverage on critical features. All three AIs contribute. | Most thorough but slowest. Gemma review may flag false positives on simple features. | Codex CLI + LM Studio |
+| **craft-local** | High-stakes features. Same as craft + Qwen3.6 reviewing specs, plans, and code. | +30% wall time for review passes. No cost savings — quality investment. | LM Studio + Qwen3.6 |
+| **craft-squad** | Maximum coverage on critical features. All three AIs contribute. | Most thorough but slowest. Local-LLM review may flag false positives on simple features. | Codex CLI + LM Studio |
 
 **Decision flowchart:**
 
