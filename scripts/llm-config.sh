@@ -78,8 +78,19 @@ export LLM_MODEL_SHORT=$(echo "$LLM_MODEL" | sed 's|.*/||')
 # --- Helpers ----------------------------------------------------------------
 # Ensure the configured model is loaded with the correct context length.
 # Call this from any script that needs the model ready before making API calls.
+#
+# Skips silently when LLM_URL points at anything other than the default LM Studio
+# endpoint (localhost:1234) — the `lms` CLI only manages the local LM Studio
+# process, so calling it when the user is targeting an alternate runtime
+# (mlx-lm.server, Rapid-MLX, remote LM Studio host, etc) would silently load a
+# duplicate model into LM Studio and cause memory contention with the runtime
+# the user actually intends to use.
 llm_ensure_loaded() {
   [ -x "$LMS" ] || return 0
+  case "$LLM_URL" in
+    http://127.0.0.1:1234|http://127.0.0.1:1234/|http://localhost:1234|http://localhost:1234/) ;;
+    *) return 0 ;;
+  esac
   local loaded
   loaded=$("$LMS" ps 2>/dev/null | grep -c "$LLM_MODEL_SHORT")
   if [ "$loaded" -eq 0 ]; then
