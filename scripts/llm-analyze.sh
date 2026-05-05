@@ -6,8 +6,8 @@
 #
 # Environment:
 #   LLM_URL            - API base URL (default: http://127.0.0.1:1234)
-#   LLM_MODEL          - model identifier (default: google/gemma-4-26b-a4b)
-#   LLM_CONTEXT_LENGTH - context window size (default: 65536)
+#   LLM_MODEL          - model identifier (default: qwen3.6-35b-a3b)
+#   LLM_CONTEXT_LENGTH - context window size (default: 262144)
 
 source "$(dirname "$0")/llm-config.sh"
 
@@ -59,7 +59,7 @@ model = sys.argv[2]
 task = sys.argv[3]
 files = sys.argv[4:]
 
-prompt = f"/think\nTask: {task}\nReport ONLY confirmed issues. Be concise.\n\nFiles to analyze:\n"
+prompt = f"Task: {task}\nReport ONLY confirmed issues. Be concise.\n\nFiles to analyze:\n"
 for filepath in files:
     filename = os.path.basename(filepath)
     if os.path.isfile(filepath):
@@ -71,26 +71,29 @@ for filepath in files:
 try:
     data = json.dumps({
         "model": model,
-        "max_tokens": int(os.environ.get("LLM_MAX_TOKENS_ANALYZE", "16384")),
+        "max_tokens": int(os.environ.get("LLM_MAX_TOKENS_ANALYZE", "65536")),
         "messages": [{"role": "user", "content": prompt}],
-        "temperature": float(os.environ.get("LLM_TEMPERATURE", "0.7")),
+        "temperature": float(os.environ.get("LLM_TEMPERATURE", "0.6")),
         "top_p": float(os.environ.get("LLM_TOP_P", "0.95")),
-        "top_k": int(os.environ.get("LLM_TOP_K", "60")),
-        "min_p": float(os.environ.get("LLM_MIN_P", "0.0"))
+        "top_k": int(os.environ.get("LLM_TOP_K", "20")),
+        "min_p": float(os.environ.get("LLM_MIN_P", "0.0")),
+        "presence_penalty": float(os.environ.get("LLM_PRESENCE_PENALTY", "0.0"))
     }).encode()
     req = urllib.request.Request(
         f"{url}/v1/chat/completions", data=data,
         headers={"Content-Type": "application/json"}
     )
-    resp = json.loads(urllib.request.urlopen(req, timeout=300).read())
+    resp = json.loads(urllib.request.urlopen(req, timeout=600).read())
     msg = resp["choices"][0]["message"]
-    answer = msg.get("content", "")
+    answer = msg.get("content", "") or ""
     if answer.strip():
         print(answer)
     else:
-        reasoning = msg.get("reasoning_content", "")
-        if reasoning:
-            print("LLM_THINKING_OVERFLOW: model used all tokens on reasoning, reduce number of files or simplify task")
+        # Defensive fallback for known Qwen3.6 4-bit MLX bug (jundot/omlx#903).
+        reasoning = msg.get("reasoning_content", "") or ""
+        if reasoning.strip():
+            print("LLM_WARN: empty content, using reasoning_content as fallback", file=sys.stderr)
+            print(reasoning)
         else:
             print("LLM_ERROR: empty response")
 except Exception as e:

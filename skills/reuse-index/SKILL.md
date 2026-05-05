@@ -170,7 +170,7 @@ Do NOT block on user approval. The pipeline continues immediately.
 
 Other skills that consume this file:
 - `craft-skills:architect` / `craft-skills:craft` — cite it in plan's Prior-Art Scan table
-- `craft-skills:develop` — loaded by `llm-implement.sh` into every Gemma dispatch's SYSTEM_PROMPT; `implementer-prompt.md` tells Claude agents to consult it
+- `craft-skills:develop` — loaded by `llm-implement.sh` into every local-LLM dispatch's SYSTEM_PROMPT; `implementer-prompt.md` tells Claude agents to consult it
 - `craft-skills:simplify` — reads it during the reuse check
 
 A project without this file still works — every consumer gracefully degrades to grep-based search. The file just makes reuse discipline cheap and reliable.

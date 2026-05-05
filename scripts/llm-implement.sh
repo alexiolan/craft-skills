@@ -33,7 +33,8 @@ if [ ! -f "$TASK_FILE" ]; then
   exit 0
 fi
 
-# File-size precheck: large files exceed Gemma's reliable in-place editing range.
+# File-size precheck: large single files reduce LLM editing reliability.
+# Threshold validated empirically against Gemma; will be re-validated for Qwen3.6.
 # Empirically a single ~500 LOC file or combined ref+allowed >2500 LOC pushes timeouts.
 # This is ADVISORY (routing_hint) not blocking — the orchestrator decides whether to escalate.
 ROUTING_HINT=""
@@ -59,7 +60,7 @@ for _ref in "${REF_FILES[@]}"; do
 done
 if [ "$MAX_SINGLE_LOC" -gt 480 ]; then
   ROUTING_HINT="consider-sonnet"
-  PRECHECK_REASONS="single allowed file is $MAX_SINGLE_LOC LOC (>480 LOC threshold for reliable Gemma in-place editing)"
+  PRECHECK_REASONS="single allowed file is $MAX_SINGLE_LOC LOC (>480 LOC threshold for reliable in-place editing)"
 fi
 if [ "$COMBINED_LOC" -gt 2500 ]; then
   ROUTING_HINT="consider-sonnet"
@@ -320,7 +321,7 @@ def execute_tool(name, args):
 
 messages = [
     {"role": "system", "content": SYSTEM_PROMPT},
-    {"role": "user", "content": "/no_think\nImplement the task described above. Use the reference files as patterns. Use write_file to create the implementation files. End with the STATUS block."}
+    {"role": "user", "content": "Implement the task described above. Use the reference files as patterns. Use write_file to create the implementation files. End with the STATUS block."}
 ]
 
 MAX_ITERATIONS = 25
@@ -351,22 +352,19 @@ def _emit_metrics():
             pass
     print(f"METRICS: {json.dumps(metrics)}", file=sys.stderr)
 
-LONG_CTX_THRESHOLD = int(os.environ.get("LLM_LONG_CTX_THRESHOLD", "20000"))
-TEMP_DEFAULT = float(os.environ.get("LLM_TEMPERATURE", "0.7"))
-TEMP_LONG_CTX = float(os.environ.get("LLM_TEMPERATURE_LONG_CTX", "0.3"))
+TEMP_DEFAULT = float(os.environ.get("LLM_TEMPERATURE", "0.6"))
 
 for i in range(MAX_ITERATIONS):
-    use_think = total_tool_content < LONG_CTX_THRESHOLD
-
     data = json.dumps({
         "model": model,
-        "max_tokens": int(os.environ.get("LLM_MAX_TOKENS_IMPLEMENT", "8192")),
+        "max_tokens": int(os.environ.get("LLM_MAX_TOKENS_IMPLEMENT", "49152")),
         "messages": messages,
         "tools": TOOLS,
-        "temperature": TEMP_DEFAULT if use_think else TEMP_LONG_CTX,
+        "temperature": TEMP_DEFAULT,
         "top_p": float(os.environ.get("LLM_TOP_P", "0.95")),
-        "top_k": int(os.environ.get("LLM_TOP_K", "60")),
-        "min_p": float(os.environ.get("LLM_MIN_P", "0.0"))
+        "top_k": int(os.environ.get("LLM_TOP_K", "20")),
+        "min_p": float(os.environ.get("LLM_MIN_P", "0.0")),
+        "presence_penalty": float(os.environ.get("LLM_PRESENCE_PENALTY", "0.0"))
     }).encode()
 
     req = urllib.request.Request(
@@ -448,7 +446,7 @@ for i in range(MAX_ITERATIONS):
             }))
         else:
             # No STATUS block via regex — fall back to JSON Schema mode
-            # This handles cases where Gemma's STATUS block was malformed or truncated.
+            # This handles cases where the STATUS block was malformed or truncated.
             schema_messages = list(messages) + [{
                 "role": "user",
                 "content": "Output the implementation status as JSON conforming to the schema. Be honest about status (DONE if everything compiled, DONE_WITH_CONCERNS if minor issues remain, BLOCKED if you couldn't complete)."

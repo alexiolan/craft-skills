@@ -26,4 +26,12 @@ fi
 # Auto-load model with correct context length
 llm_ensure_loaded
 
+# Verify the model is actually in `lms ps` after the auto-load attempt — earlier
+# we printed "loaded and ready" even when the load silently failed (LLM_MODEL env
+# pointing at an installed-but-unloadable model, OOM, etc).
+if ! "$LMS" ps 2>/dev/null | grep -q "$LLM_MODEL_SHORT"; then
+  echo "LLM_UNAVAILABLE: model $LLM_MODEL did not load (check VRAM / lms logs)"
+  exit 0
+fi
+
 echo "LLM_AVAILABLE: $LLM_MODEL on $LLM_URL (loaded and ready)"

@@ -6,7 +6,7 @@
 #
 # Environment:
 #   LLM_URL            - API base URL (default: http://127.0.0.1:1234)
-#   LLM_MODEL          - model identifier (default: google/gemma-4-26b-a4b)
+#   LLM_MODEL          - model identifier (default: qwen3.6-35b-a3b)
 #   LLM_CONTEXT_LENGTH - context window size (default: 65536)
 
 source "$(dirname "$0")/llm-config.sh"
@@ -176,7 +176,7 @@ def execute_tool(name, args):
 # System message is fully static → cached across sessions.
 # User message keeps workdir (semi-static per project) before task (fully variable).
 messages = [
-    {"role": "system", "content": "/no_think\nYou have tools to read files, search code, and check git history. Use them to investigate, then give a concise final answer. Be efficient — don't read files you don't need."},
+    {"role": "system", "content": "You have tools to read files, search code, and check git history. Use them to investigate, then give a concise final answer. Be efficient — don't read files you don't need."},
     {"role": "user", "content": f"Working directory: {workdir}\n\nTask: {task}"}
 ]
 
@@ -208,24 +208,19 @@ def _emit_metrics():
             pass
     print(f"METRICS: {json.dumps(metrics)}", file=sys.stderr)
 
-LONG_CTX_THRESHOLD = int(os.environ.get("LLM_LONG_CTX_THRESHOLD", "20000"))
-TEMP_DEFAULT = float(os.environ.get("LLM_TEMPERATURE", "0.7"))
-TEMP_LONG_CTX = float(os.environ.get("LLM_TEMPERATURE_LONG_CTX", "0.3"))
+TEMP_DEFAULT = float(os.environ.get("LLM_TEMPERATURE", "0.6"))
 
 for i in range(MAX_ITERATIONS):
-    # Thinking is off (/no_think) for multi-turn agent to prevent context overflow
-    # Lower temperature when context grows large for more focused responses
-    use_think = total_tool_content < LONG_CTX_THRESHOLD
-
     data = json.dumps({
         "model": model,
-        "max_tokens": int(os.environ.get("LLM_MAX_TOKENS_AGENT", "4096")),
+        "max_tokens": int(os.environ.get("LLM_MAX_TOKENS_AGENT", "32768")),
         "messages": messages,
         "tools": TOOLS,
-        "temperature": TEMP_DEFAULT if use_think else TEMP_LONG_CTX,
+        "temperature": TEMP_DEFAULT,
         "top_p": float(os.environ.get("LLM_TOP_P", "0.95")),
-        "top_k": int(os.environ.get("LLM_TOP_K", "60")),
-        "min_p": float(os.environ.get("LLM_MIN_P", "0.0"))
+        "top_k": int(os.environ.get("LLM_TOP_K", "20")),
+        "min_p": float(os.environ.get("LLM_MIN_P", "0.0")),
+        "presence_penalty": float(os.environ.get("LLM_PRESENCE_PENALTY", "0.0"))
     }).encode()
 
     req = urllib.request.Request(

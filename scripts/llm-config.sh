@@ -1,32 +1,81 @@
 #!/bin/bash
-# Shared LLM configuration — sourced by all llm-*.sh scripts
-# Override any variable by setting it in the environment before running a script.
+# ============================================================================
+# craft-skills LLM SETTINGS FILE
+# ============================================================================
+# This is THE single source of truth for local-LLM configuration. All
+# `llm-*.sh` scripts source this file at startup to inherit defaults.
 #
-# Usage (in other scripts): source "$(dirname "$0")/llm-config.sh"
+# THREE WAYS TO OVERRIDE (lowest to highest priority):
+#
+#   1. Defaults below — committed to repo, affects all team members.
+#
+#   2. Personal pin — create `scripts/llm-config.user.sh` (gitignored) and
+#      use `export LLM_X="${LLM_X:-myvalue}"`. Beats the default but still
+#      loses to env vars (recommended pattern). Use plain `export LLM_X=val`
+#      to override env vars too — only when you really mean to ignore --env.
+#      See `llm-config.user.sh.example` for the template.
+#
+#   3. Per-call env vars — highest priority:
+#        LLM_TOP_K=30 LLM_MODEL=other bash scripts/llm-review.sh foo.ts
+#
+# The chain works because user file is sourced BEFORE defaults are applied,
+# and both use the `${VAR:-fallback}` pattern. The end result:
+#   env-var > user-file (recommended pattern) > defaults here.
+#
+# Defaults below are tuned for Qwen3.6-35B-A3B (4-bit MLX) on Apple Silicon —
+# official Qwen team recommendations for thinking-mode + code tasks.
+# See README "Local LLM" section for hardware requirements and rationale.
+# ============================================================================
 
-export LLM_MODEL="${LLM_MODEL:-google/gemma-4-26b-a4b}"
+# --- User overrides (gitignored, sourced FIRST) -----------------------------
+# Sourcing before defaults lets the recommended `${VAR:-...}` pattern in
+# the user file pick up env-var overrides correctly. Path detection works
+# in both bash and zsh.
+if [ -n "${BASH_SOURCE[0]:-}" ]; then
+  __llm_config_path="${BASH_SOURCE[0]}"
+elif [ -n "${ZSH_VERSION:-}" ]; then
+  # zsh: ${(%):-%x} expands to the current script's path when sourced
+  __llm_config_path="${(%):-%x}"
+else
+  __llm_config_path="$0"
+fi
+__llm_config_dir="$(cd "$(dirname "$__llm_config_path")" 2>/dev/null && pwd)"
+if [ -n "$__llm_config_dir" ] && [ -f "$__llm_config_dir/llm-config.user.sh" ]; then
+  source "$__llm_config_dir/llm-config.user.sh"
+fi
+unset __llm_config_path __llm_config_dir
+
+# --- Model selection ---------------------------------------------------------
+export LLM_MODEL="${LLM_MODEL:-qwen3.6-35b-a3b}"
 export LLM_URL="${LLM_URL:-http://127.0.0.1:1234}"
-export LLM_CONTEXT_LENGTH="${LLM_CONTEXT_LENGTH:-131072}"
+export LLM_CONTEXT_LENGTH="${LLM_CONTEXT_LENGTH:-262144}"
 export LMS="${LMS:-${HOME}/.lmstudio/bin/lms}"
 
-# Inference settings (optimal for Gemma 4 26B A4B, validated 2026-04-18
-# via rubric-scored quality sweep — achieved 20/20 perfect on 3 hard code tests)
-export LLM_TEMPERATURE="${LLM_TEMPERATURE:-0.7}"
-export LLM_TEMPERATURE_LONG_CTX="${LLM_TEMPERATURE_LONG_CTX:-0.3}"
+# --- Sampling parameters -----------------------------------------------------
+# Do NOT lower temperature below 0.6 for thinking models — causes repetition
+# loops and reasoning collapse. presence_penalty=0 is specifically for code
+# (Qwen team recommends 1.5 for general-purpose tasks).
+export LLM_TEMPERATURE="${LLM_TEMPERATURE:-0.6}"
 export LLM_TOP_P="${LLM_TOP_P:-0.95}"
-export LLM_TOP_K="${LLM_TOP_K:-60}"
+export LLM_TOP_K="${LLM_TOP_K:-20}"
 export LLM_MIN_P="${LLM_MIN_P:-0.0}"
-export LLM_LONG_CTX_THRESHOLD="${LLM_LONG_CTX_THRESHOLD:-80000}"
+export LLM_PRESENCE_PENALTY="${LLM_PRESENCE_PENALTY:-0.0}"
+export LLM_REPETITION_PENALTY="${LLM_REPETITION_PENALTY:-1.0}"
 
-# Per-use-case max_tokens (thinking tokens count against this budget)
-export LLM_MAX_TOKENS_ANALYZE="${LLM_MAX_TOKENS_ANALYZE:-16384}"
-export LLM_MAX_TOKENS_REVIEW="${LLM_MAX_TOKENS_REVIEW:-16384}"
-export LLM_MAX_TOKENS_IMPLEMENT="${LLM_MAX_TOKENS_IMPLEMENT:-8192}"
-export LLM_MAX_TOKENS_AGENT="${LLM_MAX_TOKENS_AGENT:-4096}"
+# --- Per-role max_tokens budgets --------------------------------------------
+# Qwen thinking mode burns 80-90% of the budget on reasoning, so budgets must
+# be generous or the model gets cut mid-thought. The model self-regulates
+# output length, so high ceilings cost nothing when unused.
+export LLM_MAX_TOKENS_AGENT="${LLM_MAX_TOKENS_AGENT:-32768}"
+export LLM_MAX_TOKENS_IMPLEMENT="${LLM_MAX_TOKENS_IMPLEMENT:-49152}"
+export LLM_MAX_TOKENS_REVIEW="${LLM_MAX_TOKENS_REVIEW:-65536}"
+export LLM_MAX_TOKENS_ANALYZE="${LLM_MAX_TOKENS_ANALYZE:-65536}"
 
-# Extract short model name for grep matching (e.g., "google/gemma-4-26b-a4b" → "gemma-4-26b-a4b")
+# --- Derived values ----------------------------------------------------------
+# Short model name for grep matching (e.g., "google/gemma-4-26b-a4b" → "gemma-4-26b-a4b")
 export LLM_MODEL_SHORT=$(echo "$LLM_MODEL" | sed 's|.*/||')
 
+# --- Helpers ----------------------------------------------------------------
 # Ensure the configured model is loaded with the correct context length.
 # Call this from any script that needs the model ready before making API calls.
 llm_ensure_loaded() {
