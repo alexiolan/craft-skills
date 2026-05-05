@@ -179,6 +179,17 @@ deviations: none | EXPLICIT description of any place you intentionally diverged 
 
 **`deviations` is MANDATORY.** If you followed the task verbatim with no judgment calls, write `deviations: none`. If you skipped, renamed, or kept something the task told you to remove/change because doing so verbatim would have broken the build or produced wrong semantics, you MUST describe what you did and WHY. The orchestrator uses this field to spot-check your judgment without re-reading every file.
 
+## Severity self-check (REQUIRED before declaring DONE / severity: none)
+
+Before you write `status: DONE` and `severity: none`, mentally re-scan EVERY file you wrote and confirm:
+
+1. **Imports complete** — every type, function, constant, and component referenced in the file is in an `import` statement at the top. Don't trust your memory; scan the file body for symbols and verify each is imported. Missing imports are the #1 cause of false-DONE reports.
+2. **Type signatures match** — when you call an existing API (e.g. `httpClient.get<T>(...)`, `createQueryHook<T>(...)`), the generic count and parameter shape must match what the source declares. If you guessed without reading the source, you're probably wrong — go read it now.
+3. **Generic / overload arity** — `get<T>` accepts ONE generic, not two. `post<T, B>` accepts two. Verify before stamping DONE.
+4. **No phantom symbols** — if you used a name like `NotificationDto` somewhere, it MUST be either imported or defined in this file. A name that "should exist" but isn't imported = compile error.
+
+If any of the above fails, your status is `DONE_WITH_CONCERNS` (severity `minor` for fixable issues, `major` for issues that require redoing work) — NOT `DONE / none`. The orchestrator runs `tsc --noEmit` and `eslint --fix` after you finish; if your status said `DONE / none` but tsc finds errors, that's a credibility hit on every future status report from you. Be honestly conservative: when in doubt, declare `minor` concerns rather than `none`.
+
 ## Reference Files (study these patterns)
 """ + REF_CONTENT + """
 

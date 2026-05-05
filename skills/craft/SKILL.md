@@ -216,7 +216,7 @@ Review the spec with fresh eyes:
 
 **Profile gate — `claude+ace`:**
 
-When `CRAFT_PROFILE` is `claude+ace`, SKIP the opus agent spec review below. Instead, run Qwen3.6 in a review loop:
+When `CRAFT_PROFILE` is `claude+ace`, SKIP the opus agent spec review below. Instead, run Qwen3.6 in a fixed two-pass review (see pattern below):
 
 ```bash
 CRAFT_PROFILE=$(cat .craft-profile 2>/dev/null || echo "claude")
@@ -226,16 +226,17 @@ if [ "$CRAFT_PROFILE" = "claude+ace" ]; then
 fi
 ```
 
-**Review loop:** Since the local LLM is free, run a review loop instead of a single pass:
-1. Run `llm-review.sh` with the spec file
-2. Triage findings — fix confirmed issues in the spec
-3. Re-run `llm-review.sh` on the updated spec
-4. Stop when **either** of these is true (whichever comes first):
-   - **2 consecutive clean rounds** ("No confirmed issues found" twice in a row) — high confidence the spec is stable
-   - **4 fix rounds total** — diminishing-returns ceiling, prevents infinite loops on wording nits
-5. If the model flips on the same wording across rounds (clean → finding → clean for the same item), stop after the second oscillation and treat the spec as approved.
+**Review pattern — fixed two-pass consolidation (not a convergence loop):**
 
-**Rationale:** The older "max 4 rounds" guidance was too aggressive — empirically (Gemma era) the local reviewer often reopens spec wording details after one clean pass but stabilizes by the second. Going beyond ~6 rounds total has near-zero ROI. Adding `security/safety` to the review prompt catches SSRF / injection / DoS issues in the spec phase, where they're cheapest to fix.
+1. Run `llm-review.sh` on the spec → save findings as **Pass A**
+2. Run `llm-review.sh` on the **same unchanged spec** a second time → save as **Pass B**
+3. Consolidate Pass A and Pass B into two buckets:
+   - **Consensus** — findings that appear in both passes (verbatim or clearly the same issue described differently). High confidence. Fix these first.
+   - **Single-pass** — findings that appear in only one pass. Lower confidence. Triage each: real miss-by-the-other-pass, or overactive flag? Fix the legitimate ones, ignore the rest with a one-line note.
+4. Apply fixes to the spec.
+5. **Stop** — no further review rounds. Move to Step 1.11 (user review).
+
+**Rationale:** Empirically (validated 2026-05-05, n=5 across two specs) Qwen3.6 in review mode is **broad + exploratory** — each pass discovers 4-10 findings, with ~30-40% overlap between consecutive passes on an unchanged input. This is high-recall behavior, not flakiness — single-pass findings are usually real issues that the other pass simply prioritized differently. The "loop until 2 consecutive clean" rule from the Gemma era assumed narrow + stable review (1-2 findings, repeated verbatim) which is the opposite of how Qwen behaves. With the new pattern: 2 passes ≈ 2-3 minutes wall time, predictable, and uses Qwen's discovery breadth as a feature rather than fighting it. Adding `security/safety` to the review prompt catches SSRF / injection / DoS issues in the spec phase, where they're cheapest to fix.
 
 After the loop completes, skip directly to Step 1.11 (user review). Do NOT dispatch the opus agent or the parallel LLM review — Qwen3.6 handles both roles.
 
@@ -309,7 +310,7 @@ Break into bite-sized tasks (2-5 minutes each):
 
 **Profile gate — `claude+ace`:**
 
-When `CRAFT_PROFILE` is `claude+ace`, SKIP the sonnet agent plan review below. Instead, run Qwen3.6 in a review loop:
+When `CRAFT_PROFILE` is `claude+ace`, SKIP the sonnet agent plan review below. Instead, run Qwen3.6 in a fixed two-pass review (same pattern as Step 1.10):
 
 ```bash
 CRAFT_PROFILE=$(cat .craft-profile 2>/dev/null || echo "claude")
@@ -319,13 +320,13 @@ if [ "$CRAFT_PROFILE" = "claude+ace" ]; then
 fi
 ```
 
-**Review loop:** Same termination rules as Step 1.10 — stop when **either** 2 consecutive clean rounds occur OR 4 fix rounds have happened, whichever comes first. Treat oscillation on the same wording as approval. After the loop, unload the model:
+**Review pattern:** Same fixed-two-pass consolidation as Step 1.10 — run `llm-review.sh` on the plan twice on the unchanged file, bucket findings into **Consensus** (both passes) and **Single-pass** (one pass), fix the legitimate ones, then stop. No convergence loop. After consolidation, unload the model:
 
 ```bash
 bash "$CRAFT_SCRIPTS/llm-unload.sh"
 ```
 
-After the loop completes, skip directly to Step 2.5 (save and approve). Do NOT dispatch the sonnet agent or the parallel LLM review.
+After consolidation, skip directly to Step 2.5 (save and approve). Do NOT dispatch the sonnet agent or the parallel LLM review.
 
 For all other profiles, proceed with the existing behavior below.
 
