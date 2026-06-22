@@ -245,26 +245,34 @@ After all agents complete, review `.shared-state.md` holistically:
 
 If issues found, dispatch targeted fixes to developer agents. Repeat until consistent.
 
-## Step 3.5: Post-Develop Review
+## Step 3.5: Post-Develop Review (consolidated)
 
-Before running verification, use graph + LLM to review created/modified files from `.shared-state.md`. Claude should NOT read the implementation files itself — let LLM do the reading.
+Review created/modified files from `.shared-state.md` with graph + LLM. Claude should NOT read the implementation files itself — let the graph and LLM do the reading. Run graph tools and LLM bash directly — no dedicated agents.
 
-Run graph tools and LLM bash directly — no dedicated agents for these.
+This is **one** graph pass + **one** per-file LLM pass + **one** whole-diff LLM pass — no diff is reviewed twice. (The old auto-`simplify` re-run is removed; its reuse/architecture focus is folded into the prompts below and the Step 3.9 opus review.)
 
-**Review-prompt rules (apply to every review prompt you compose below — LLM, graph, adversarial, and the Step 3.9 whole-branch review):**
+**Review-prompt rules (apply to every review prompt you compose below — LLM, graph, and the Step 3.9 whole-branch review):**
 - Never instruct a reviewer to ignore a finding or pre-rate its severity ("treat as minor", "the plan chose this"). If you think a finding is a false positive, let it surface and adjudicate it yourself.
 - Ask each reviewer to also return a **⚠️ Cannot-verify-from-diff** channel: requirements that live in unchanged code or span tasks. Do NOT have the reviewer crawl the codebase to resolve these — *you* (the controller) hold cross-task context: resolve each ⚠️ item against the plan + `.shared-state.md`. A confirmed gap is a failed review → dispatch a fix agent.
 - A defect the plan itself mandates is the user's call — surface it, don't wave it through.
 
-**Step A — Check LM Studio (Bash tool, wait for result):**
+**Step A — Graph review (always; runs once):**
 
-Profile-gated. Only runs when profile includes `llm` or is `claude+ace`:
+Load graph MCP tools via ToolSearch (search for "code-review-graph"), then run ONCE:
+1. `build_or_update_graph_tool` — capture new files
+2. `get_review_context_tool` — auto-detects changed files from git
+
+**NEVER** use `get_architecture_overview_tool`, `list_communities_tool`, or `detect_changes_tool`. Claude receives only the findings — **do not read the implementation files yourself**. Filter out false positives about plugins/skills.
+
+**Step B — LLM review (profile-gated; runs once per file + once whole-diff):**
+
+Check LM Studio first:
 
 ```bash
 CRAFT_PROFILE=$(cat .craft-profile 2>/dev/null || echo "claude")
 case "$CRAFT_PROFILE" in
-  *llm*|"claude+ace")
-    CRAFT_SCRIPTS=$(find ~/.claude/plugins -name "llm-agent.sh" -path "*/craft-skills/*" -exec dirname {} \; 2>/dev/null | head -1) && curl -s --max-time 2 ${LLM_URL:-http://127.0.0.1:1234} > /dev/null 2>&1 && echo "LLM_AVAILABLE:$CRAFT_SCRIPTS" || echo "LLM_UNAVAILABLE"
+  "claude+ace")
+    CRAFT_SCRIPTS=$(find ~/.claude/plugins -name "llm-review.sh" -path "*/craft-skills/*" -exec dirname {} \; 2>/dev/null | head -1) && curl -s --max-time 2 ${LLM_URL:-http://127.0.0.1:1234} > /dev/null 2>&1 && echo "LLM_AVAILABLE:$CRAFT_SCRIPTS" || echo "LLM_UNAVAILABLE"
     ;;
   *)
     echo "LLM_SKIPPED_BY_PROFILE"
@@ -272,60 +280,36 @@ case "$CRAFT_PROFILE" in
 esac
 ```
 
-**Step B — LLM review (batch first, fall back to per-file on timeout):**
+If `LLM_SKIPPED_BY_PROFILE` or `LLM_UNAVAILABLE`, the graph review (Step A) + the Step 3.9 opus review are the post-develop review — skip to Step C.
 
-Skip if Step A returned `LLM_SKIPPED_BY_PROFILE` or `LLM_UNAVAILABLE`.
-
-**B1 — Try the broad multi-file review with a SHORT timeout (90s).** Empirically `llm-agent.sh` with a multi-file scope often times out — but when it succeeds, it can spot cross-file inconsistencies that per-file reviews miss. Try once, fast:
+**B1 — Per-file review (primary).** Review EACH changed file once via `llm-review.sh`, with a focus covering correctness AND reuse/architecture (this absorbs the old `simplify` pass):
 
 ```bash
-CRAFT_PROFILE=$(cat .craft-profile 2>/dev/null || echo "claude")
-case "$CRAFT_PROFILE" in
-  *llm*|"claude+ace")
-    CRAFT_SCRIPTS=$(find ~/.claude/plugins -name "llm-agent.sh" -path "*/craft-skills/*" -exec dirname {} \; 2>/dev/null | head -1)
-    bash "$CRAFT_SCRIPTS/llm-agent.sh" "Review these files for bugs, missing imports, type mismatches, pattern violations, architecture boundary violations, and security/safety issues: [file list from .shared-state.md or graph results]. Be concise." "$PROJECT_ROOT"
-    ;;
-  *)
-    echo "LLM_REVIEW_SKIPPED_BY_PROFILE"
-    ;;
-esac
-```
-
-Run this with Bash tool `timeout: 90000` (90s, NOT the old 300s). If it returns within budget, use the findings.
-
-**B2 — Per-file fallback (if B1 timed out or errored).** Iterate over the "Created / Modified Files" section in `.shared-state.md` and run a focused single-file review for each via `llm-review.sh` (sequential — LM Studio doesn't reliably handle concurrent requests against a single loaded model):
-
-```bash
-CRAFT_SCRIPTS=$(find ~/.claude/plugins -name "llm-review.sh" -path "*/craft-skills/*" -exec dirname {} \; 2>/dev/null | head -1)
 for f in <space-separated-file-paths-from-shared-state>; do
-  bash "$CRAFT_SCRIPTS/llm-review.sh" "$f" "bugs, missing imports, type mismatches, pattern violations, security/safety"
+  bash "$CRAFT_SCRIPTS/llm-review.sh" "$f" "bugs, missing imports, type mismatches, pattern violations, architecture boundary violations, reuse opportunities (duplicated utils/types/helpers), premature abstractions, security/safety"
 done
 ```
 
-Each per-file review usually completes in 30–60s. Aggregate findings from all files before triaging.
+Each per-file review usually completes in 30–60s.
 
-**B3 — Unload model after either B1 success or B2 completion:**
+**B2 — Whole-diff review (once, for cross-file issues).** Per-file passes miss cross-file inconsistencies. Run ONE broad pass with a 90s budget:
+
+```bash
+bash "$CRAFT_SCRIPTS/llm-agent.sh" "Review these files together for cross-file inconsistencies, missing imports between them, and type/contract mismatches across files: [file list from .shared-state.md]. Be concise." "$PROJECT_ROOT"
+```
+
+Run with Bash tool `timeout: 90000`. If it times out, rely on the per-file findings (B1) + the opus whole-branch review (Step 3.9) for cross-file coverage.
+
+**B3 — Unload the model:**
 
 ```bash
 bash "$CRAFT_SCRIPTS/llm-unload.sh"
 ```
 
-If Step A returned `LLM_UNAVAILABLE` (but profile includes llm), fall back to reading only integration/wiring files.
-
-If Step A returned `LLM_SKIPPED_BY_PROFILE`, the graph review in Step C is the only post-develop review — no file-reading fallback.
-
-**Step C — Run graph review (while LLM processes):**
-
-Load graph MCP tools via ToolSearch (search for "code-review-graph"), then run:
-1. `build_or_update_graph_tool` — capture new files
-2. `get_review_context_tool` — auto-detects changed files from git
-
-**NEVER** use `get_architecture_overview_tool`, `list_communities_tool`, or `detect_changes_tool`.
-
-Claude receives only the findings — **do not read the implementation files yourself**. Filter out false positives about plugins/skills.
-
-**Step D — Act on findings:**
-If any review (graph, LLM) surfaces issues, dispatch targeted **sonnet** fix agents before proceeding to verification.
+**Step C — Act on findings:**
+Aggregate graph + LLM findings; resolve each ⚠️ cannot-verify item yourself against the plan + `.shared-state.md`. Then:
+- **Reuse opportunity / fixable defect** → dispatch a targeted **sonnet** fix agent, then re-run lint/tsc.
+- **Architecture-boundary violation** → STOP, report to the user, await guidance.
 
 ## Step 3.75: Design Review (conditional, deterministic)
 
@@ -357,27 +341,11 @@ Based on the returned `next` field:
 - `fix-and-rerun` → the skill handles it: dispatches a sonnet fix agent and re-runs the review automatically. Resume Step 4 once the skill reports clean.
 - `escalate` → STOP. Report the design-review findings to the user. Do NOT proceed to verification until the user provides guidance (accept regressions, revise brief, revise implementation).
 
-**Fallback:** if `.claude/aesthetic-direction.md` does not exist OR `design-review` skill is unavailable, log: "Design review skipped — no aesthetic direction. Run craft-skills:aesthetic-direction to enable." Continue to Step 3.8.
-
-## Step 3.8: Reuse / Simplify Audit (auto)
-
-Before verification, invoke `craft-skills:simplify` via the Skill tool on the changed files listed in `.shared-state.md`. This catches duplication and premature abstractions that slipped past local-LLM reviews and graph analysis — the specific class of miss that pre-implementation prior-art scans can't catch (e.g. a util I typed verbatim that happens to match a shared util the planner didn't flag).
-
-The simplify skill will:
-1. Analyze the changed files with graph + LLM (or fall back to reading them directly)
-2. Flag reuse opportunities (missed shared components/utilities), architecture boundary violations, premature abstractions, unnecessary complexity
-3. Report findings back
-
-Based on what simplify reports:
-- **No issues** → continue to Step 4 Verification
-- **Reuse opportunities flagged** → dispatch a targeted **sonnet** fix agent to apply the dedupe patches, then re-run lint/tsc. Only escalate to the user if fixes introduce regressions or scope ambiguity
-- **Architecture violations flagged** → STOP, report to the user, await guidance
-
-Skip this step silently if the `simplify` skill is unavailable.
+**Fallback:** if `.claude/aesthetic-direction.md` does not exist OR `design-review` skill is unavailable, log: "Design review skipped — no aesthetic direction. Run craft-skills:aesthetic-direction to enable." Continue to Step 3.9.
 
 ## Step 3.9: Whole-Branch Review (final gate)
 
-After per-file reviews and simplify, run ONE broad review of the entire branch diff on the most capable model (Claude **opus**, regardless of the implementer tier used). Per-file and per-task reviews structurally miss cross-file and whole-feature defects; this is the deterministic catch-all.
+After the per-file and graph reviews, run ONE broad review of the entire branch diff on the most capable model (Claude **opus**, regardless of the implementer tier used). Per-file and per-task reviews structurally miss cross-file and whole-feature defects; this is the deterministic catch-all — and it absorbs the reuse/complexity audit (there is no separate `simplify` pass in `develop`).
 
 Generate the diff as a file first so it never enters the controller's context:
 
@@ -386,7 +354,7 @@ BASE=$(git merge-base HEAD @{u} 2>/dev/null || git merge-base HEAD main 2>/dev/n
 git diff "$BASE" HEAD > .craft-review.diff
 ```
 
-Dispatch a single **opus** reviewer agent pointed at `.craft-review.diff` plus the plan's Global Constraints, asking for spec-compliance + quality findings and the ⚠️ cannot-verify channel (same review-prompt rules as Step 3.5). Collect findings, dispatch ONE **sonnet** fix agent with the complete findings list (not one fixer per finding), then proceed to Step 4.
+Dispatch a single **opus** reviewer agent pointed at `.craft-review.diff` plus the plan's Global Constraints, asking for: spec-compliance + quality findings, **reuse opportunities / premature abstractions / unnecessary complexity**, and the ⚠️ cannot-verify channel (same review-prompt rules as Step 3.5). Collect findings, then dispatch ONE **sonnet** fix agent with the complete findings list (not one fixer per finding). If a finding is an architecture-boundary violation, STOP and ask the user instead. Then proceed to Step 4.
 
 ## Step 4: Verification
 
