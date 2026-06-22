@@ -145,7 +145,7 @@ Same as Step 3a with these differences:
 
 1. The agent first invokes `frontend-design:frontend-design` to establish principle lens (voice, hierarchy discipline, attention architecture).
 2. Then invokes `ui-ux-pro-max:ui-ux-pro-max` to add pattern catalog (KPI strip, winner-per-metric, progressive-disclosure, error-summary, touch-target-size, color-not-only, direct-labeling) and a11y checklist rule citations.
-3. The agent **must** reconcile conflicts: favor frontend-design for voice/principle, pro-max for pattern specificity + a11y citations. Note any conflicts in the brief under a short "Skill reconciliation" section.
+3. The agent **must** reconcile conflicts: favor frontend-design for voice/principle, pro-max for pattern specificity + a11y citations. Note conflicts in a short "Skill reconciliation" section.
 4. The brief is written to the same location.
 
 **Extra quality clause in combined mode:** for every patch, the a11y notes section must cite at least one pro-max rule by name when applicable (`color-not-only`, `touch-target-size`, `aria-live`, `error-summary`, etc.).
@@ -162,7 +162,7 @@ Report to the caller:
 
 File: `.claude/plans/YYYY-MM-DD-{feature}/ux-brief.md`
 
-Filename convention: same `YYYY-MM-DD-{feature}` stem as the spec, in a directory (not flat) so the brief lives beside the plan and future design-review.md artifact:
+Filename convention: same `YYYY-MM-DD-{feature}` stem as the spec, in a directory (not flat) so the brief lives beside the plan and the design-review.md artifact:
 
 ```
 .claude/plans/

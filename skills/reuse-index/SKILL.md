@@ -57,7 +57,7 @@ Extract, per file:
 - **Default export** (if any) — usually a React/Vue component
 - **Short purpose** — infer from the file name + top-level JSDoc or the first non-import line
 
-Do NOT read implementation bodies — only signatures. Keep it concise.
+Do NOT read implementation bodies — only signatures.
 
 ### Step 3: Categorize
 
@@ -173,7 +173,7 @@ Other skills that consume this file:
 - `craft-skills:develop` — loaded by `llm-implement.sh` into every local-LLM dispatch's SYSTEM_PROMPT; `implementer-prompt.md` tells Claude agents to consult it
 - `craft-skills:simplify` — reads it during the reuse check
 
-A project without this file still works — every consumer gracefully degrades to grep-based search. The file just makes reuse discipline cheap and reliable.
+A project without this file still works — every consumer gracefully degrades to grep-based search. The file makes reuse discipline cheap and reliable.
 
 ## Fallbacks
 

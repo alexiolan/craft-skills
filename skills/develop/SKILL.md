@@ -18,7 +18,7 @@ If no plan is found, tell the user to run `craft-skills:architect` or `craft-ski
 
 ## Step 0: Pre-flight Check (profile-aware)
 
-Run this as a single self-contained bash block via the Bash tool. It reads the profile marker and verifies LM Studio (if the profile is `claude+ace`). All state is local to this block — nothing is expected to persist to subsequent blocks.
+Run this as a single self-contained bash block via the Bash tool. It reads the profile marker and verifies LM Studio (if the profile is `claude+ace`). All state is local to this block — nothing persists to subsequent blocks.
 
 ```bash
 CRAFT_PROFILE=$(cat .craft-profile 2>/dev/null || echo "claude")
@@ -118,7 +118,7 @@ For each non-integration task:
    - `**/data/models/*.ts`, `**/data/enums/*.ts`, `**/data/schemas/*.ts`, `**/data/infrastructure/*Service.ts`, `**/data/queries/*Queries.ts`, `**/data/mappers/*.ts` → Data layer → Qwen3.6
    - `**/feature/**`, `**/ui/**` → UI component → Qwen3.6 (with Sonnet fallback)
    - Tasks the plan explicitly marks as "integration" → Opus agent
-   - Multi-file tasks within same domain/layer → dispatch as one Qwen3.6 task, **up to ~7 files per dispatch for mechanical/pattern-following changes** (Qwen3.6 empirical baseline 2026-05-05: 7 files / ~150 LOC clean-impl in **~55s wall time**, status DONE with 4-7 minor TS errors typically auto-fixed via Sonnet micro-fix in ~30-60s — total per dispatch ~90s. Old Gemma default was ~135s for the same scope). For non-mechanical tasks (new architecture, complex refactors) keep batches smaller. Cross-layer → split into sub-tasks.
+   - Multi-file tasks within same domain/layer → dispatch as one Qwen3.6 task, **up to ~7 files per dispatch for mechanical/pattern-following changes** (Qwen3.6 empirical baseline 2026-05-05: 7 files / ~150 LOC clean-impl in **~55s wall time**, status DONE with 4-7 minor TS errors typically auto-fixed via Sonnet micro-fix in ~30-60s — total per dispatch ~90s). For non-mechanical tasks (new architecture, complex refactors) keep batches smaller. Cross-layer → split into sub-tasks.
 
 2. **Select reference files** using graph-first algorithm:
    - Use `semantic_search_nodes_tool` to find a similar existing file (same type, different domain)
@@ -135,7 +135,7 @@ For each non-integration task:
    bash "$CRAFT_SCRIPTS/llm-implement.sh" "$PWD/.llm-task-<task-id>.txt" "$PWD" "<allowed-files-comma-separated>" <ref-file-1> <ref-file-2>
    ```
 
-   **Pre-dispatch routing check (`routing_hint`):** The script does a file-size precheck and emits `routing_hint: "consider-sonnet"` in the output JSON when a single allowed file exceeds 480 LOC or combined ref+allowed exceeds 2500 LOC. **Strongly prefer routing such tasks to a Sonnet agent up front instead of dispatching locally** — the 480-LOC threshold was empirically validated against Gemma (timed out on single 491-LOC in-place refactors); Qwen3.6 may handle larger files but the threshold has not yet been re-tuned. To check the hint without paying the dispatch cost, you can run a `wc -l` of the allowed files yourself before calling the script:
+   **Pre-dispatch routing check (`routing_hint`):** The script does a file-size precheck and emits `routing_hint: "consider-sonnet"` in the output JSON when a single allowed file exceeds 480 LOC or combined ref+allowed exceeds 2500 LOC. **Strongly prefer routing such tasks to a Sonnet agent up front instead of dispatching locally** — the 480-LOC threshold was empirically validated (timed out on single 491-LOC in-place refactors); Qwen3.6 may handle larger files but the threshold has not been re-tuned. To check the hint without paying the dispatch cost, run a `wc -l` of the allowed files yourself before calling the script:
 
    ```bash
    # Quick check before dispatch — sum LOC of allowed files
@@ -159,14 +159,14 @@ For each non-integration task:
 
    **Auto-fix step (for `DONE` and `DONE_WITH_CONCERNS` with severity `minor`):**
 
-   Local-LLM output consistently has minor lint issues (import ordering, whitespace artifacts) that are trivially auto-fixable. Run this before checking for errors — only escalate to Sonnet if auto-fix doesn't resolve them:
+   Local-LLM output consistently has trivially auto-fixable lint issues (import ordering, whitespace artifacts). Run this before checking for errors — only escalate to Sonnet if auto-fix doesn't resolve them:
 
    ```bash
    npx eslint --fix <changed-files> 2>/dev/null
    npx prettier --write <changed-files> 2>/dev/null
    ```
 
-7. **Update shared state** on the local LLM's behalf: parse `files_changed`, `exports_added`, `notes`, and **`deviations`** from JSON and append to `.shared-state.md`. Mandatory: if `deviations` is non-empty, copy the text into a new entry under `## Notes & Warnings` so future agents (and the integration review in Step 3) see it. A non-empty `deviations` field means the model diverged from the task — review the divergence before continuing.
+7. **Update shared state** on the local LLM's behalf: parse `files_changed`, `exports_added`, `notes`, and **`deviations`** from JSON and append to `.shared-state.md`. Mandatory: if `deviations` is non-empty, copy the text into a new entry under `## Notes & Warnings` so future agents (and the integration review in Step 3) see it — and review the divergence before continuing.
 
 8. **Log dispatch result** in shared state under `## LLM Dispatch Log`:
    ```
@@ -237,7 +237,7 @@ If issues found, dispatch targeted fixes to developer agents. Repeat until consi
 
 Review created/modified files from `.shared-state.md` with graph + LLM. Claude should NOT read the implementation files itself — let the graph and LLM do the reading. Run graph tools and LLM bash directly — no dedicated agents.
 
-This is **one** graph pass + **one** per-file LLM pass + **one** whole-diff LLM pass — no diff is reviewed twice. (The old auto-`simplify` re-run is removed; its reuse/architecture focus is folded into the prompts below and the Step 3.9 opus review.)
+This is **one** graph pass + **one** per-file LLM pass + **one** whole-diff LLM pass — no diff is reviewed twice. (The `simplify` reuse/architecture focus is folded into the prompts below and the Step 3.9 opus review.)
 
 **Review-prompt rules (apply to every review prompt you compose below — LLM, graph, and the Step 3.9 whole-branch review):**
 - Never instruct a reviewer to ignore a finding or pre-rate its severity ("treat as minor", "the plan chose this"). If you think a finding is a false positive, let it surface and adjudicate it yourself.
@@ -301,7 +301,7 @@ Aggregate graph + LLM findings; resolve each ⚠️ cannot-verify item yourself 
 
 ## Step 3.75: Design Review (conditional, deterministic)
 
-Runs only when the implementation touched UI files. Replaces the older opportunistic `ui-ux-pro-max` invocation in Step 3.5.C.6.
+Runs only when the implementation touched UI files.
 
 **Gate check:**
 
@@ -333,7 +333,7 @@ Based on the returned `next` field:
 
 ## Step 3.9: Whole-Branch Review (final gate)
 
-After the per-file and graph reviews, run ONE broad review of the entire branch diff on the most capable model (Claude **opus**, regardless of the implementer tier used). Per-file and per-task reviews structurally miss cross-file and whole-feature defects; this is the deterministic catch-all — and it absorbs the reuse/complexity audit (there is no separate `simplify` pass in `develop`).
+After the per-file and graph reviews, run ONE broad review of the entire branch diff on Claude **opus** (regardless of the implementer tier used). Per-file and per-task reviews structurally miss cross-file and whole-feature defects; this is the deterministic catch-all, and it absorbs the reuse/complexity audit (there is no separate `simplify` pass in `develop`).
 
 Generate the diff as a file first so it never enters the controller's context:
 

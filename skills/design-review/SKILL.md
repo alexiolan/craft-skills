@@ -7,7 +7,7 @@ description: "Post-develop visual regression + design-contract audit. Starts the
 
 Automated visual regression and design-contract audit that runs between `develop` (implementation) and `browser-test` (functional testing).
 
-**Why it exists:** paper-grade UX briefs and clean impl-agent output can still produce subtle visual regressions — conditional chrome that desyncs heights, wrapped prices, misaligned grids — that only become visible when the UI renders. This skill catches those with a cheap vision-model pass before the functional test layer runs.
+**Why it exists:** clean UX briefs and impl-agent output can still produce subtle visual regressions — conditional chrome that desyncs heights, wrapped prices, misaligned grids — that only surface when the UI renders. This skill catches those with a cheap vision-model pass before the functional test layer runs.
 
 ## When to invoke
 
@@ -177,7 +177,7 @@ End with a JSON block:
 }
 ```
 
-Haiku is fast and cheap. Use it as the first-pass filter. Average cost: 10-20K tokens per review.
+Haiku is the fast, cheap first-pass filter. Average cost: 10-20K tokens per review.
 
 ### Step 5b: Escalation (if Haiku flags MAJOR_ISSUES)
 
@@ -189,7 +189,7 @@ If the issue is at the brief/aesthetic level (not just a code bug), the escalati
 - Re-invoking `frontend-design` to update the aesthetic direction
 - Re-invoking `ux-brief` to revise the brief
 
-This is rare — most issues are at the impl level and fix via develop agent.
+This is rare — most issues are impl-level and fix via develop agent.
 
 ### Step 6: Act on findings
 
@@ -257,4 +257,4 @@ Typical: 15-20K / feature (most changes pass first round).
 
 ## Why Haiku-first, not Opus-first
 
-Haiku-vision is ~8-10× cheaper than Opus-vision and, for the specific task of "does this screenshot match the design-contract and ux-brief success criteria," performs adequately on 70-80% of cases. Escalation to Sonnet/Opus happens only when Haiku's judgment is uncertain or flags MAJOR issues. This follows the same two-tier pattern as craft's local-LLM-first + Sonnet-fallback for implementation.
+Haiku-vision is ~8-10× cheaper than Opus-vision and performs adequately on 70-80% of "does this screenshot match the design-contract and ux-brief success criteria" cases. Escalation to Sonnet/Opus happens only when Haiku's judgment is uncertain or flags MAJOR issues — the same two-tier pattern as craft's local-LLM-first + Sonnet-fallback for implementation.
