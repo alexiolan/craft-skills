@@ -1,6 +1,6 @@
 # Craft Core Pipeline (reference)
 
-This directory contains the shared pipeline logic for the `craft` family of skills (`/craft`, `/craft-local`, `/craft-ace`). Wrapper skills write a profile value to `.craft-profile` and then follow the pipeline defined here.
+This directory contains the shared pipeline logic for the `craft` family of skills (`/craft`, `/craft-ace`). Wrapper skills write a profile value to `.craft-profile` and then follow the pipeline defined here.
 
 ## Files in this directory
 
@@ -20,15 +20,14 @@ The craft pipeline has five phases. All wrappers run the same phases; profile ga
 
 ## Profile-gated substeps (summary)
 
-| Phase / Step | `claude` | `claude+llm` | `claude+ace` |
-|---|---|---|---|
-| 1.1 LLM pre-exploration | skip | run | run |
-| 1.10 LLM spec review | skip | run | run |
-| 2.4 LLM plan review | skip | run | run |
-| 3 Data layer dispatch | Claude sonnet | Claude sonnet | Qwen3.6 |
-| 3 UI dispatch | Claude sonnet | Claude sonnet | Qwen3.6 → Sonnet |
-| 3 Integration dispatch | Claude opus | Claude opus | Claude opus |
-| 3.5 LLM post-develop review | skip | run | run |
+| Phase / Step | `claude` | `claude+ace` |
+|---|---|---|
+| 1.10 LLM spec review | skip | run |
+| 2.4 LLM plan review | skip | run |
+| 3 Data layer dispatch | Claude sonnet | Qwen3.6 |
+| 3 UI dispatch | Claude sonnet | Qwen3.6 → Sonnet |
+| 3 Integration dispatch | Claude opus | Claude opus |
+| 3.5 LLM post-develop review | skip | run |
 
 ## Graph tools (always on)
 

@@ -7,7 +7,6 @@ This file is the authoritative reference for profile definitions. Read by wrappe
 | Value | Claude | Local LLM | Used by |
 |---|---|---|---|
 | `claude` | yes | no | `/craft` |
-| `claude+llm` | yes | yes | `/craft-local` |
 | `claude+ace` | yes | yes (impl + review) | `/craft-ace` |
 
 ## `.craft-profile` file

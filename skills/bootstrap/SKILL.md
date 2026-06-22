@@ -33,7 +33,6 @@ If there is even a 1% chance that a craft-skill applies to what you are about to
 |---|---|
 | `craft-skills:craft` | Default craft pipeline (Claude only, no external deps). Use when requirements need deep exploration and you want the simplest, most reliable path. |
 | `craft-skills:craft-ace` | Craft with the local LLM (Qwen3.6) implementing and reviewing, Claude orchestrating. Use for cost savings when LM Studio is running. |
-| `craft-skills:craft-local` | Craft with LM Studio for supplementary LLM review. Use when you want deeper review and have LM Studio running. Preserves pre-1.1 craft behavior. |
 | `craft-skills:implement` | New feature with clear requirements. User says "implement", provides a prompt file number, or gives clear feature description. |
 | `craft-skills:finalize` | Plan already exists (from brainstorming or architect). User says "finalize", "execute the plan", or references an existing plan file. |
 | `craft-skills:architect` | User wants only planning, no implementation. User says "plan", "architect", or "how should we approach". |

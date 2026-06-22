@@ -50,7 +50,7 @@ First action in the pipeline. Write the profile marker so later steps can gate b
 echo -n "claude" > .craft-profile
 ```
 
-This is the base `/craft` profile — Claude only, no local LLM. LLM-related steps in this file are gated on this profile and will be skipped. Users who want LLM-assisted review should invoke `/craft-local` instead.
+This is the base `/craft` profile — Claude only, no local LLM. LLM-related steps in this file are gated on this profile and will be skipped. Users who want LLM-assisted implementation and review should invoke `/craft-ace` instead.
 
 ### 1.1 Explore Context
 

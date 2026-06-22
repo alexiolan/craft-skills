@@ -95,7 +95,7 @@ Dispatch tasks to **developer** agents. Read the agent prompt template from the 
 
 **Executor selection per task type (profile-aware):**
 
-| Task Type | `claude` / `claude+llm` |
+| Task Type | `claude` |
 |---|---|
 | Data layer (types, services, queries, schemas) | Claude **sonnet** |
 | UI components (feature/page components, reusable UI) | Claude **sonnet** |
