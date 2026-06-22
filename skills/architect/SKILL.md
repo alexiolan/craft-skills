@@ -192,6 +192,6 @@ Ask the user for approval:
 
 ### Step 3: Save Plan
 
-Save the approved plan to `.claude/plans/YYYY-MM-DD-{feature-name}.md` and report the path.
+Save the approved plan to `.claude/plans/YYYY-MM-DD-{feature-name}.md` (create the dir first if needed: `mkdir -p .claude/plans`) and report the path.
 
 The plan is ready for `craft-skills:develop` or `craft-skills:finalize`.

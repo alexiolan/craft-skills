@@ -94,14 +94,14 @@ llm_ensure_loaded() {
   local loaded
   loaded=$("$LMS" ps 2>/dev/null | grep -c "$LLM_MODEL_SHORT")
   if [ "$loaded" -eq 0 ]; then
-    "$LMS" load "$LLM_MODEL" -c "$LLM_CONTEXT_LENGTH" 2>/dev/null
+    "$LMS" load "$LLM_MODEL" -c "$LLM_CONTEXT_LENGTH" >/dev/null 2>&1
   else
     local ctx
     ctx=$("$LMS" ps 2>/dev/null | grep "$LLM_MODEL_SHORT" | grep -oE '\b[0-9]{4,6}\b' | head -1)
     if [ -n "$ctx" ] && [ "$ctx" -lt "$LLM_CONTEXT_LENGTH" ] 2>/dev/null; then
-      "$LMS" unload "$LLM_MODEL" 2>/dev/null
+      "$LMS" unload "$LLM_MODEL" >/dev/null 2>&1
       sleep 2
-      "$LMS" load "$LLM_MODEL" -c "$LLM_CONTEXT_LENGTH" 2>/dev/null
+      "$LMS" load "$LLM_MODEL" -c "$LLM_CONTEXT_LENGTH" >/dev/null 2>&1
     fi
   fi
 }
