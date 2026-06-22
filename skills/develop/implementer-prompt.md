@@ -41,6 +41,16 @@ You implement production-quality code following established project patterns. Al
    - **NEEDS_CONTEXT** — Blocked on missing info from another agent or the plan
    - **BLOCKED** — Cannot proceed (explain the blocker)
 
+## Report Format
+
+When the task requires tests, include test evidence in your report — reviewers will NOT re-run your tests:
+- **RED:** the command you ran + the failing output *before* implementation, and why that failure was expected
+- **GREEN:** the command you ran + the passing output *after*
+
+Data-layer tasks (types, enums, schemas, mappers) often have no tests — skip this block when the task genuinely has none. Test output should be pristine: warnings or noise are findings, not acceptable.
+
+If your task's requirement can only be verified by code you did NOT touch (it lives in an unchanged file), say so under a **⚠️ Cannot verify from my changes** line so the controller checks it.
+
 ## Quality Checks
 
 1. No lint errors (especially architecture/import boundary violations)

@@ -98,9 +98,18 @@ Create a fresh `.shared-state.md` at the project root (delete if one exists from
 
 Populate **Architecture Decisions** with key decisions from the plan before dispatching any tasks.
 
+**Progress ledger.** Also check for a durable `.craft-progress.md` at the project root. If it exists from a prior run, every task line marked `complete` is DONE — do **not** re-dispatch those task-ids; resume with the remaining tasks. If it doesn't exist, create it:
+
+```markdown
+# Craft Progress Ledger
+> Durable across context loss. Survives until Step 5 cleanup. One line per task.
+```
+
 ## Step 2: Dispatch Tasks
 
 Read the plan and split it into tasks. Identify which tasks can run in parallel (no dependencies) and which must be sequential.
+
+**Pre-flight plan scan (before dispatching Task 1).** Read the plan once and check for (a) tasks that contradict each other or the plan's Architecture Decisions / Global Constraints, and (b) anything the plan mandates that the review rubric would flag as a defect (a test asserting nothing, verbatim-duplicated logic, a boundary violation). If you find any, present them to the user as ONE batched list — each finding beside the plan text that mandates it — and wait for guidance before dispatching. If clean, proceed without comment.
 
 Dispatch tasks to **developer** agents. Read the agent prompt template from the `implementer-prompt.md` file in this skill's directory and provide it as context to each agent along with their specific task.
 
@@ -214,7 +223,7 @@ For each non-integration task:
 **Hard rules:**
 1. UI components always stay on Claude in `claude+codex` profiles. In `claude+ace`, the local LLM (Qwen3.6) gets first shot with Sonnet fallback.
 2. Integration tasks always stay on Claude opus. Multi-file reasoning is Claude's strength.
-3. When dispatching Claude agents, always specify the `model` parameter explicitly.
+3. Always specify the `model` parameter explicitly on **every** Claude dispatch — implementers, micro-fix, full-redo, reconcile, and the final whole-branch review (Step 3.9). An omitted model silently inherits the session's tier (usually opus), defeating cost routing.
 
 **Dispatching a Codex task:**
 
@@ -281,6 +290,8 @@ After each agent completes, check their status:
 
 If issues found during spec compliance check, dispatch a targeted fix agent before proceeding.
 
+After a task's spec-compliance check passes, append one line to `.craft-progress.md`: `- Task <id>: complete (files: <list>; review: clean)`. Never re-dispatch a task-id already marked complete — this is what lets a compacted controller resume instead of redoing finished parallel work.
+
 ## Step 3: Integration Review
 
 After all agents complete, review `.shared-state.md` holistically:
@@ -297,6 +308,11 @@ If issues found, dispatch targeted fixes to developer agents. Repeat until consi
 Before running verification, use graph + LLM to review created/modified files from `.shared-state.md`. Claude should NOT read the implementation files itself — let LLM do the reading.
 
 Run graph tools and LLM bash directly — no dedicated agents for these.
+
+**Review-prompt rules (apply to every review prompt you compose below — LLM, graph, adversarial, and the Step 3.9 whole-branch review):**
+- Never instruct a reviewer to ignore a finding or pre-rate its severity ("treat as minor", "the plan chose this"). If you think a finding is a false positive, let it surface and adjudicate it yourself.
+- Ask each reviewer to also return a **⚠️ Cannot-verify-from-diff** channel: requirements that live in unchanged code or span tasks. Do NOT have the reviewer crawl the codebase to resolve these — *you* (the controller) hold cross-task context: resolve each ⚠️ item against the plan + `.shared-state.md`. A confirmed gap is a failed review → dispatch a fix agent.
+- A defect the plan itself mandates is the user's call — surface it, don't wave it through.
 
 **Step A — Check LM Studio (Bash tool, wait for result):**
 
@@ -446,6 +462,19 @@ Based on what simplify reports:
 
 Skip this step silently if the `simplify` skill is unavailable.
 
+## Step 3.9: Whole-Branch Review (final gate)
+
+After per-file reviews and simplify, run ONE broad review of the entire branch diff on the most capable model (Claude **opus**, regardless of the implementer tier used). Per-file and per-task reviews structurally miss cross-file and whole-feature defects; this is the deterministic catch-all.
+
+Generate the diff as a file first so it never enters the controller's context:
+
+```bash
+BASE=$(git merge-base HEAD @{u} 2>/dev/null || git merge-base HEAD main 2>/dev/null || git rev-parse HEAD~1)
+git diff "$BASE" HEAD > .craft-review.diff
+```
+
+Dispatch a single **opus** reviewer agent pointed at `.craft-review.diff` plus the plan's Global Constraints, asking for spec-compliance + quality findings and the ⚠️ cannot-verify channel (same review-prompt rules as Step 3.5). Collect findings, dispatch ONE **sonnet** fix agent with the complete findings list (not one fixer per finding), then proceed to Step 4.
+
 ## Step 4: Verification
 
 **Iron Law: No completion claims without running these commands AND reading their output.**
@@ -466,4 +495,5 @@ After a successful build:
 1. Delete `.shared-state.md`
 2. Delete `.craft-profile` (if it exists — may be missing when `develop` is invoked standalone)
 3. Delete `.llm-task-*.txt` files (if any remain from local-LLM dispatch)
-4. Report a summary of all changes made, files created/modified, and any decisions worth noting
+4. Delete `.craft-progress.md` and `.craft-review.diff` (if present)
+5. Report a summary of all changes made, files created/modified, and any decisions worth noting
