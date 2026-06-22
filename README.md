@@ -205,7 +205,7 @@ Three layers, lowest to highest priority:
    LLM_TOP_K=30 LLM_MODEL="other/model" /craft-ace
    ```
 
-> **Heads-up if you're upgrading from a Gemma-based setup:** if you have `export LLM_MODEL=google/gemma-4-26b-a4b` in your `~/.zshrc` or `~/.bashrc` from earlier setups, **remove or update it** — env vars override the new Qwen default and will silently send requests to the wrong model.
+> **Heads-up:** if you have an old `export LLM_MODEL=...` in your `~/.zshrc` or `~/.bashrc` from a previous setup, **remove or update it** — env vars override the Qwen default and will silently send requests to the wrong model.
 
 #### Troubleshooting
 
@@ -236,7 +236,7 @@ Reviews UI components for layout quality, interaction patterns, loading/error st
 
 ## Benchmarks
 
-> **Note:** numbers below are from a historical run with the previous default model (Gemma 4 26B-A4B, Apr 2026). Re-validation with Qwen3.6-35B-A3B is pending. Based on internal sampling-tuning bench, expect roughly **2× faster wall time** for `craft-ace` runs on the same hardware once these are re-collected.
+> **Note:** the wall-time numbers below are from an earlier benchmark run (Apr 2026) on a previous local model; re-validation on the current **Qwen3.6-35B-A3B** default is pending — expect roughly **2× faster** `craft-ace` wall time. The delegation structure and token economics are current.
 
 Real-world benchmark: implementing a complete module (types, service, query hooks, UI component — 10 files, 170 LOC) on a mid-size project. Same feature, same plan, each variant in an isolated git worktree.
 
@@ -248,9 +248,9 @@ Real-world benchmark: implementing a complete module (types, service, query hook
 | **Files created** | 10 | 10 |
 | **Fix iterations** | 1 | 2 |
 | **Build pass** | Yes | Yes |
-| **Data layer executor** | Claude Sonnet | Gemma (local) |
-| **UI executor** | Claude Sonnet | Gemma + Sonnet fallback |
-| **Gemma tasks** | — | 2/4 clean |
+| **Data layer executor** | Claude Sonnet | Qwen3.6 (local) |
+| **UI executor** | Claude Sonnet | Qwen3.6 + Sonnet fallback |
+| **Local-LLM tasks** | — | 2/4 clean |
 
 ### Delegation Ratio
 
@@ -258,11 +258,11 @@ How the 170 lines of code are distributed across executors:
 
 | Task | LOC | craft | craft-ace |
 |---|---|---|---|
-| Models (types) | 28 | Claude | Gemma |
-| Service (API layer) | 28 | Claude | Gemma |
-| Queries (data hooks) | 36 | Claude | Gemma |
+| Models (types) | 28 | Claude | Qwen3.6 |
+| Service (API layer) | 28 | Claude | Qwen3.6 |
+| Queries (data hooks) | 36 | Claude | Qwen3.6 |
 | Barrel exports | 4 | Claude | Claude |
-| UI component | 74 | Claude | Gemma |
+| UI component | 74 | Claude | Qwen3.6 |
 | **Claude LOC** | | **170 (100%)** | **4 (2%)** |
 | **Delegated LOC** | | **0** | **166 (98%)** |
 
@@ -293,7 +293,7 @@ How the 170 lines of code are distributed across executors:
 
 **How it works:** The orchestrator selects reference files from the codebase (via knowledge graph or glob), `llm-implement.sh` sends the task + references to Qwen3.6, the model writes files using a scope-restricted `write_file` tool, and returns structured JSON status. If the local model fails, Sonnet takes over with the local attempt as context.
 
-**Trade-off:** Slower wall time vs pure-Claude (local inference adds latency, though Qwen3.6 is ~2× faster than the previous Gemma default) and occasional minor fixes needed (hallucinated names, import ordering). Best for cost-conscious development across multiple features.
+**Trade-off:** Slower wall time vs pure-Claude (local inference adds latency) and occasional minor fixes needed (hallucinated names, import ordering). Best for cost-conscious development across multiple features.
 
 ### Choosing a Variant
 

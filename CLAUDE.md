@@ -25,10 +25,10 @@ parent only for its cross-cutting rules (git conventions, autonomous-fix discipl
 ## Local LLM (Qwen3.6-35B-A3B, 4-bit MLX via LM Studio)
 
 - **Sampling is locked** (`scripts/llm-config.sh`): `temperature=0.6`, `top_p=0.95`, `top_k=20`,
-  `presence_penalty=0.0`. Do **not** lower temp below 0.6 or raise `top_k` toward Gemma's 60 —
+  `presence_penalty=0.0`. Do **not** lower temp below 0.6 or raise `top_k` (e.g. toward 60) —
   both collapse Qwen quality. Thinking-mode is always on (LM Studio ignores `enable_thinking=false`).
 - **Qwen review is broad + exploratory, never convergent.** Use a **fixed two-pass + consensus
-  consolidation**, not the Gemma-era "loop until N clean rounds."
+  consolidation**, not the old "loop until N clean rounds."
 - **Empty-content fallback:** every `llm-*.sh` that parses a completion must fall back to
   `reasoning_content` when `content` is empty (MLX/Qwen bug). Present in `llm-implement.sh`,
   `llm-review.sh`, `llm-agent.sh` — now centralized in `scripts/_llm_client.py`.

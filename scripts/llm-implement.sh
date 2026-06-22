@@ -35,7 +35,7 @@ if [ ! -f "$TASK_FILE" ]; then
 fi
 
 # File-size precheck: large single files reduce LLM editing reliability.
-# Threshold validated empirically against Gemma; will be re-validated for Qwen3.6.
+# Threshold is an empirical default; not yet re-tuned for Qwen3.6.
 # Empirically a single ~500 LOC file or combined ref+allowed >2500 LOC pushes timeouts.
 # This is ADVISORY (routing_hint) not blocking — the orchestrator decides whether to escalate.
 ROUTING_HINT=""

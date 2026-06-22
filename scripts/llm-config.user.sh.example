@@ -31,7 +31,6 @@
 
 # --- Use a different model ---------------------------------------------------
 # export LLM_MODEL="${LLM_MODEL:-qwen/qwen3-coder-30b-a3b}"
-# export LLM_MODEL="${LLM_MODEL:-google/gemma-4-26b-a4b}"
 
 # --- Smaller context for low-VRAM hardware ----------------------------------
 # export LLM_CONTEXT_LENGTH="${LLM_CONTEXT_LENGTH:-131072}"
