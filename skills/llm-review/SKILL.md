@@ -19,7 +19,8 @@ Each calling skill has the exact commands inline. This skill serves as the detai
 
 **Task types:**
 - `explore "<task>" <working-directory>` — Autonomous investigation (LLM reads files itself, saves the most tokens)
-- `review <file-path> [<file-path> ...] "<focus>"` — Review one or more files with thinking mode
+- `review <file> "<focus>"` — Single-file review (focus positional)
+- `review <file1> <file2> ... --focus "<focus>"` — Multi-file review (use `--analyze "<task>" <files...>` for task-framed analysis; absorbs the old `analyze`)
 
 ## Input
 
@@ -55,9 +56,12 @@ If `LLM_UNAVAILABLE`, return: "LLM_UNAVAILABLE: LM Studio server not running."
 
 Choose the script based on task type:
 
-**review** — file content(s) passed to LLM with thinking mode (one or more files):
+**review** — file content(s) passed to LLM with thinking mode:
 ```bash
-bash "$CRAFT_SCRIPTS/llm-review.sh" <file-path> [<file-path> ...] "<focus>"
+# single file (focus positional)
+bash "$CRAFT_SCRIPTS/llm-review.sh" <file-path> "<focus>"
+# multiple files (focus as a flag; --analyze "<task>" <files> for task-framed analysis)
+bash "$CRAFT_SCRIPTS/llm-review.sh" <file1> <file2> ... --focus "<focus>"
 ```
 
 **explore** — autonomous agent with file access tools (saves the most tokens):

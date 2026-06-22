@@ -5,7 +5,7 @@ You are dispatched to run a local LLM (LM Studio) for code analysis. Follow thes
 ## Task Details (provided by caller above this prompt)
 
 - **CRAFT_SCRIPTS** — path to the craft-skills scripts directory
-- **Task** — what to do: `explore "<description>" <dir>` or `review <file> [<file> ...] "<focus>"`
+- **Task** — what to do: `explore "<description>" <dir>`, `review <file> "<focus>"`, or `review <file1> <file2> ... --focus "<focus>"`
 - **Keep loaded** — `true` to skip unloading, `false` or empty to unload after
 
 ## Step 1: Locate Scripts
@@ -37,7 +37,8 @@ bash "$CRAFT_SCRIPTS/llm-agent.sh" "<task description>" <working-directory>
 
 **review** — one or more files with thinking mode:
 ```bash
-bash "$CRAFT_SCRIPTS/llm-review.sh" <file-path> [<file-path> ...] "<focus>"
+bash "$CRAFT_SCRIPTS/llm-review.sh" <file-path> "<focus>"                    # single
+bash "$CRAFT_SCRIPTS/llm-review.sh" <file1> <file2> ... --focus "<focus>"    # multi
 ```
 
 These commands may take 30-120 seconds. Use a longer timeout (300000ms).

@@ -175,7 +175,7 @@ For each non-integration task:
 
 9. **Log Sonnet escalations** (for future local-LLM tuning):
 
-   Whenever you escalate to Sonnet (micro-fix or full redo), append a line to `.gemma-escalations.log` at project root (file name kept for log continuity across model swaps):
+   Whenever you escalate to Sonnet (micro-fix or full redo), append a line to `.llm-escalations.log` at project root:
    ```
    <ISO-timestamp> | <task-id> | <llm-status> | <llm-severity> | <reason-category> | <files-touched>
    ```
