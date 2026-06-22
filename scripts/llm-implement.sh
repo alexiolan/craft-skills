@@ -2,7 +2,7 @@
 # Run a local LLM implementation agent with file read/write tools
 # Extends llm-agent.sh with write_file, pre-loaded context, and STATUS parsing
 # Usage: llm-implement.sh <task-file> <working-dir> <allowed-files> [ref-file1] [ref-file2] ...
-# Returns: JSON status to stdout (matching codex-status-schema.json)
+# Returns: JSON status to stdout (matching executor-status-schema.json)
 #
 # Arguments:
 #   task-file     - Path to a text file containing the task description

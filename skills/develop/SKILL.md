@@ -18,33 +18,13 @@ If no plan is found, tell the user to run `craft-skills:architect` or `craft-ski
 
 ## Step 0: Pre-flight Check (profile-aware)
 
-Run this as a single self-contained bash block via the Bash tool. It reads the profile marker, verifies Codex (if needed), and regenerates `AGENTS.md` (if needed). All state is local to this block — nothing is expected to persist to subsequent blocks.
+Run this as a single self-contained bash block via the Bash tool. It reads the profile marker and verifies LM Studio (if the profile is `claude+ace`). All state is local to this block — nothing is expected to persist to subsequent blocks.
 
 ```bash
 CRAFT_PROFILE=$(cat .craft-profile 2>/dev/null || echo "claude")
 echo "Profile: $CRAFT_PROFILE"
 
 case "$CRAFT_PROFILE" in
-  *codex*)
-    # Verify Codex CLI is installed
-    if ! command -v codex >/dev/null 2>&1; then
-      echo "ERROR: codex CLI not found in PATH."
-      echo "The active profile ($CRAFT_PROFILE) requires Codex."
-      echo "Install: npm i -g @openai/codex"
-      echo "Then run: codex login"
-      exit 1
-    fi
-
-    # Regenerate AGENTS.md if missing or stale
-    CRAFT_SCRIPTS=$(find ~/.claude/plugins -name "sync-agents-md.sh" -path "*/craft-skills/*" -exec dirname {} \; 2>/dev/null | head -1)
-    if [[ -z "$CRAFT_SCRIPTS" ]]; then
-      echo "ERROR: craft-skills scripts directory not found"
-      exit 1
-    fi
-    if [[ ! -f "AGENTS.md" ]] || [[ "CLAUDE.md" -nt "AGENTS.md" ]]; then
-      bash "$CRAFT_SCRIPTS/sync-agents-md.sh" "$PWD"
-    fi
-    ;;
   "claude+ace")
     # Verify LM Studio is running
     CRAFT_SCRIPTS=$(find ~/.claude/plugins -name "llm-check.sh" -path "*/craft-skills/*" -exec dirname {} \; 2>/dev/null | head -1)
@@ -63,7 +43,7 @@ case "$CRAFT_PROFILE" in
 esac
 ```
 
-Fail loudly if pre-flight fails. No silent fallback — the user explicitly chose a codex or ace profile.
+Fail loudly if pre-flight fails. No silent fallback — the user explicitly chose the ace profile.
 
 ## Step 1: Initialize Shared State
 
@@ -115,16 +95,12 @@ Dispatch tasks to **developer** agents. Read the agent prompt template from the 
 
 **Executor selection per task type (profile-aware):**
 
-| Task Type | `claude` / `claude+llm` | `claude+codex` / `claude+codex+llm` |
-|---|---|---|
-| Data layer (types, services, queries, schemas) | Claude **sonnet** | **Codex** (two-tier, see below) |
-| UI components (feature/page components, reusable UI) | Claude **sonnet** | Claude **sonnet** |
-| Integration (wiring, routing, cross-component state) | Claude **opus** | Claude **opus** |
-| Bulk mechanical fixes (lint/tsc repair sweeps) | Claude **sonnet** | **Codex** (`default`) |
-
-**Codex model selection** (only when a task is routed to Codex):
-
-Use `default` for all tasks when authenticated via `codex login` (ChatGPT auth). Specific models (`codex-mini`, `gpt-5-codex`) require an OpenAI API key. See `_craft-core/codex-executor.md` for details.
+| Task Type | `claude` / `claude+llm` |
+|---|---|
+| Data layer (types, services, queries, schemas) | Claude **sonnet** |
+| UI components (feature/page components, reusable UI) | Claude **sonnet** |
+| Integration (wiring, routing, cross-component state) | Claude **opus** |
+| Bulk mechanical fixes (lint/tsc repair sweeps) | Claude **sonnet** |
 
 **Executor selection for `claude+ace` profile:**
 
@@ -221,43 +197,9 @@ For each non-integration task:
 10. **Clean up**: Delete `.llm-task-<task-id>.txt`
 
 **Hard rules:**
-1. UI components always stay on Claude in `claude+codex` profiles. In `claude+ace`, the local LLM (Qwen3.6) gets first shot with Sonnet fallback.
+1. In `claude+ace`, UI components get the local LLM (Qwen3.6) first shot with Sonnet fallback. Otherwise UI stays on Claude sonnet.
 2. Integration tasks always stay on Claude opus. Multi-file reasoning is Claude's strength.
 3. Always specify the `model` parameter explicitly on **every** Claude dispatch — implementers, micro-fix, full-redo, reconcile, and the final whole-branch review (Step 3.9). An omitted model silently inherits the session's tier (usually opus), defeating cost routing.
-
-**Dispatching a Codex task:**
-
-For each task routed to Codex:
-
-1. Determine the Codex model using the file-glob table above
-2. Build the prompt by filling in the template at `skills/develop/codex-prompt.md`:
-   - `{{TASK_DESCRIPTION}}` — the task text from the plan
-   - `{{FILE_LIST}}` — the file list from the plan for this task
-   - `{{ARCHITECTURE_DECISIONS}}` — relevant architecture decisions from the plan
-   - `{{PATTERN_REFERENCES}}` — 1-2 existing files Codex should mirror (identify by searching the codebase for similar existing files)
-   - `{{SHARED_STATE_CONTENTS}}` — current contents of `.shared-state.md`
-3. Write the filled prompt to `$PROJECT_ROOT/.codex-prompt-<task-id>.txt`
-4. Run:
-   ```bash
-   CRAFT_SCRIPTS=$(find ~/.claude/plugins -name "codex-dispatch.sh" -path "*/craft-skills/*" -exec dirname {} \; 2>/dev/null | head -1)
-   bash "$CRAFT_SCRIPTS/codex-dispatch.sh" "$PWD" "<task-id>" "<codex-model>" "$PWD/.codex-prompt-<task-id>.txt"
-   ```
-5. Read `$PROJECT_ROOT/.codex-output-<task-id>.json` and parse the `status` field
-6. Route by status (see Error Handling below)
-7. Delete the prompt and output files when done
-
-**Error handling for Codex tasks:**
-
-| Outcome | Action |
-|---|---|
-| exit 0, status `DONE` | verify `.shared-state.md` was updated (diff check), proceed |
-| exit 0, status `DONE_WITH_CONCERNS` | log concerns from JSON, decide if a fix agent is needed, proceed |
-| exit 0, status `NEEDS_CONTEXT` | provide missing context from plan/shared-state, re-dispatch the same task |
-| exit 0, status `BLOCKED` | investigate blocker, fix root cause, re-dispatch |
-| exit 0, output JSON missing or invalid | dispatch Claude **sonnet** reconcile agent to review Codex's file changes and update `.shared-state.md` |
-| exit non-zero | dispatch Claude **sonnet** fallback agent for this specific task, note the fallback in `.shared-state.md` |
-
-**Shared-state reconcile safeguard:** After every successful Codex run, diff `.shared-state.md` before and after the dispatch. If the file was not updated but Codex made file changes, dispatch a sonnet reconcile agent to inspect the changes and write the correct entries to shared state.
 
 Each agent **MUST**:
 1. **Read** `.shared-state.md` before starting work
@@ -382,37 +324,8 @@ Load graph MCP tools via ToolSearch (search for "code-review-graph"), then run:
 
 Claude receives only the findings — **do not read the implementation files yourself**. Filter out false positives about plugins/skills.
 
-**Step C.5 — Codex adversarial review (optional, profile-gated):**
-
-Runs only when profile includes `codex` AND the `codex-plugin-cc` plugin is installed. This provides a skeptical second-opinion code review from GPT-5-codex on Claude's implementation.
-
-```bash
-CRAFT_PROFILE=$(cat .craft-profile 2>/dev/null || echo "claude")
-case "$CRAFT_PROFILE" in
-  *codex*)
-    # Check if codex-plugin-cc is installed (plugin has /codex:* commands)
-    if [[ -d ~/.claude/plugins/cache/codex-plugin-cc ]] || [[ -d ~/.claude/plugins/codex-plugin-cc ]]; then
-      echo "ADVERSARIAL_REVIEW_AVAILABLE"
-    else
-      echo "ADVERSARIAL_REVIEW_UNAVAILABLE_NO_PLUGIN"
-    fi
-    ;;
-  *)
-    echo "ADVERSARIAL_REVIEW_SKIPPED_BY_PROFILE"
-    ;;
-esac
-```
-
-If the check returned `ADVERSARIAL_REVIEW_AVAILABLE`, invoke the `codex-plugin-cc:adversarial-review` skill via the Skill tool. Pass the list of changed files from `.shared-state.md` as the review scope. When the skill returns, capture its findings and include them in the final Step C (Act on findings) triage alongside the graph and LLM review results.
-
-If the plugin is not installed or the profile excludes codex, skip this step silently. This is a bonus, not a dependency — no error, no warning, no prompt to the user.
-
-**Step C.6 — Removed (replaced by Step 3.75 design-review below).**
-
-Previously this step invoked `ui-ux-pro-max` opportunistically. It is now replaced by the dedicated `design-review` skill in Step 3.75, which invokes `frontend-design` and (conditionally) `ui-ux-pro-max` deterministically against screenshots rather than just source code.
-
-**Step C — Act on findings:**
-If any review (graph, LLM, adversarial) surfaces issues, dispatch targeted **sonnet** fix agents before proceeding to verification.
+**Step D — Act on findings:**
+If any review (graph, LLM) surfaces issues, dispatch targeted **sonnet** fix agents before proceeding to verification.
 
 ## Step 3.75: Design Review (conditional, deterministic)
 

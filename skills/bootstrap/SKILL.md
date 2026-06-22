@@ -32,9 +32,8 @@ If there is even a 1% chance that a craft-skill applies to what you are about to
 | Skill | Trigger Conditions |
 |---|---|
 | `craft-skills:craft` | Default craft pipeline (Claude only, no external deps). Use when requirements need deep exploration and you want the simplest, most reliable path. |
-| `craft-skills:craft-duo` | Craft with Codex as a co-executor for data-layer tasks. Use when you want cost relief and have Codex CLI installed. |
+| `craft-skills:craft-ace` | Craft with the local LLM (Qwen3.6) implementing and reviewing, Claude orchestrating. Use for cost savings when LM Studio is running. |
 | `craft-skills:craft-local` | Craft with LM Studio for supplementary LLM review. Use when you want deeper review and have LM Studio running. Preserves pre-1.1 craft behavior. |
-| `craft-skills:craft-squad` | Craft with all three AIs: Claude + Codex + local LLM. Power-user mode. Optionally runs Codex adversarial review if codex-plugin-cc is installed. |
 | `craft-skills:implement` | New feature with clear requirements. User says "implement", provides a prompt file number, or gives clear feature description. |
 | `craft-skills:finalize` | Plan already exists (from brainstorming or architect). User says "finalize", "execute the plan", or references an existing plan file. |
 | `craft-skills:architect` | User wants only planning, no implementation. User says "plan", "architect", or "how should we approach". |
@@ -56,14 +55,6 @@ When multiple skills could apply:
 1. **Process skills first** — debug before fixing, reflect before changing configs
 2. **Pipeline skills** — craft/implement for full workflows, architect/develop/browser-test for individual steps
 3. If uncertain between craft and implement → ask the user about requirement clarity
-
-## Codex Context Setup
-
-If the project uses `/craft-duo` or `/craft-squad` (profiles that include Codex), an `AGENTS.md` file must exist at the project root. Codex reads it the same way Claude reads `CLAUDE.md`.
-
-The `develop` skill regenerates `AGENTS.md` from `CLAUDE.md` automatically in its Step 0 pre-flight check whenever a codex profile is active, if `AGENTS.md` is missing or older than `CLAUDE.md`. This keeps the two files in sync without manual intervention. The generator lives at `scripts/sync-agents-md.sh` and is idempotent.
-
-Users who only use `/craft` or `/craft-local` can ignore `AGENTS.md`; it is harmless if present.
 
 ## Architecture-Aware Triggers
 

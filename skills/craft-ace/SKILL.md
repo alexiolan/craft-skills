@@ -40,7 +40,6 @@ Pass the input through to the craft pipeline as if the user had invoked `/craft`
 
 - LM Studio running at `${LLM_URL:-http://127.0.0.1:1234}`
 - Qwen3.6-35B-A3B (4-bit MLX) model loaded or available for auto-load
-- Does NOT require Codex CLI
 - Graph built on target project recommended (falls back to Glob)
 
 ## Cost Model
