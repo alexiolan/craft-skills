@@ -8,6 +8,9 @@
 .shared-state.md
 .craft-profile
 .llm-task-*.txt
+.craft-progress.md
+.craft-review.diff
+.llm-escalations.log
 node_modules/
 
 # Local benchmarking infra (contains hardcoded paths)
