@@ -31,7 +31,7 @@ parent only for its cross-cutting rules (git conventions, autonomous-fix discipl
   consolidation**, not the Gemma-era "loop until N clean rounds."
 - **Empty-content fallback:** every `llm-*.sh` that parses a completion must fall back to
   `reasoning_content` when `content` is empty (MLX/Qwen bug). Present in `llm-implement.sh`,
-  `llm-review.sh`, `llm-analyze.sh`, `llm-agent.sh` — replicate it in any new script.
+  `llm-review.sh`, `llm-agent.sh` — now centralized in `scripts/_llm_client.py`.
 - **Config override chain** (resolved in this order): env var → gitignored
   `scripts/llm-config.user.sh` → committed defaults. `llm_ensure_loaded()` only runs `lms load`
   when `LLM_URL` is the default localhost:1234 endpoint (host-check guard).
