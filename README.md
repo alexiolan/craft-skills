@@ -43,8 +43,10 @@ You approve or redirect at every phase — nothing runs without your sign-off.
 **Other entry points:**
 
 ```
+/craft-ace Add a user notifications system  # Same pipeline, local Qwen3.6 implements + reviews
 /implement Add a logout button          # Skip brainstorm, go straight to plan → develop
 /architect 03                            # Plan only (reads .claude/prompts/03-*.md)
+/finish                                  # Integrate completed work — commit, PR, merge, or cleanup
 /debug The API returns 500 on save       # Investigate before fixing — no guessing
 /simplify                                # Review recent changes for quality
 /reflect project                         # Audit your Claude configs
@@ -54,15 +56,12 @@ You approve or redirect at every phase — nothing runs without your sign-off.
 
 ### Pipeline Skills (Craft Variants)
 
-All craft variants share the same pipeline: **Brainstorm → Plan → Develop → Test → Report**. They differ in which models handle each phase:
+Both craft variants share the same pipeline: **Brainstorm → Plan → Develop → Test → Report**. They differ in which model handles implementation and review:
 
 | Skill | Who implements | Who reviews | Requirements |
 |---|---|---|---|
 | **craft** | Claude (Sonnet) | Claude (Opus/Sonnet) | None |
-| **craft-ace** | Qwen3.6 (local LLM) | Qwen3.6 (review loops) | LM Studio |
-| **craft-duo** | Claude + Codex (GPT-5) | Claude (Opus/Sonnet) | Codex CLI |
-| **craft-local** | Claude (Sonnet) | Claude + Qwen3.6 | LM Studio |
-| **craft-squad** | Claude + Codex (GPT-5) | Claude + Qwen3.6 | Codex CLI + LM Studio |
+| **craft-ace** | Qwen3.6 (local LLM) | Qwen3.6 (per-file + whole-diff) | LM Studio |
 
 See [Choosing a Variant](#choosing-a-variant) for detailed comparison with real benchmark data.
 
@@ -75,6 +74,7 @@ See [Choosing a Variant](#choosing-a-variant) for detailed comparison with real 
 | **architect** | Create an implementation plan. No code written. |
 | **develop** | Execute an approved plan using parallel agents. |
 | **browser-test** | Run parallel browser-based UI tests. |
+| **finish** | Integrate completed work — commit, PR, merge, or clean up the branch. The final pipeline step (after develop/test/report). |
 
 ### Design-Layer Skills
 
@@ -95,7 +95,7 @@ Deterministic UI-quality gates. Invoked automatically by architect/craft/impleme
 | Skill | Description |
 |---|---|
 | **debug** | Systematic root-cause investigation before attempting any fix. |
-| **simplify** | Review changed code for reuse opportunities and architecture compliance. Auto-invoked by `develop` after implementation, before verification. |
+| **simplify** | Review changed code for reuse opportunities and architecture compliance. Run manually after a change; `develop` folds the same reuse/architecture focus into its built-in review passes. |
 | **reuse-index** | One-time-per-project inventory of shared utilities, enums, hooks, and components written to `.claude/reuse-index.md`. Downstream agents (`architect`, `develop`, `simplify`) consult it before writing any new util/type/helper. Same pattern as `aesthetic-direction` but for code-reuse discipline. Project-agnostic scan; no framework assumptions. |
 | **reflect** | Audit project configs, maintain skill health, sync upstream. |
 
@@ -155,7 +155,7 @@ craft-skills detects and uses these when available. Nothing breaks without them 
 
 ### Local LLM (via LM Studio)
 
-Required by `craft-ace`, `craft-local`, and `craft-squad`. Default model: **Qwen3.6-35B-A3B** (4-bit MLX) — a Mixture-of-Experts thinking model from the Qwen team that pairs ~80 tok/s on Apple Silicon with deep reasoning quality competitive with closed frontier models on agentic-coding benchmarks.
+Required by `craft-ace`. Default model: **Qwen3.6-35B-A3B** (4-bit MLX) — a Mixture-of-Experts thinking model from the Qwen team that pairs ~80 tok/s on Apple Silicon with deep reasoning quality competitive with closed frontier models on agentic-coding benchmarks.
 
 #### Setup
 
@@ -214,17 +214,6 @@ Three layers, lowest to highest priority:
 - **Long prompts feel slow** — Qwen prefill speed is ~350 tok/s. A 50K-token context takes ~2 minutes to ingest. Keep individual prompts under 32K when possible.
 - **Always reasons even when you want it fast** — Qwen3.6 ignores `/think` `/no_think` soft switches and (currently) `chat_template_kwargs.enable_thinking=false` via LM Studio's OpenAI API. Thinking is always on. For our pipelines this is fine — every step is code-related and benefits from reasoning.
 
-### Codex CLI (via OpenAI)
-
-Required by `craft-duo` and `craft-squad`.
-
-```bash
-npm i -g @openai/codex
-codex login
-```
-
-Codex handles data-layer tasks (types, services, queries) while Claude handles UI and integration. Uses your account's default model (GPT-5 with ChatGPT auth, or specify `codex-mini`/`gpt-5-codex` with API key auth). `AGENTS.md` is auto-generated from your `CLAUDE.md` so Codex inherits project conventions.
-
 ### Code review graph
 
 Builds a structural knowledge graph of your codebase with Tree-sitter. Provides blast-radius analysis, semantic search, and dependency queries.
@@ -253,47 +242,42 @@ Real-world benchmark: implementing a complete module (types, service, query hook
 
 ### Results
 
-| Metric | craft | craft-ace | craft-duo | craft-squad |
-|---|---|---|---|---|
-| **Wall time** | 2m 36s | 16m 11s | 5m 42s | 7m 40s |
-| **Files created** | 10 | 10 | 10 | 10 |
-| **Fix iterations** | 1 | 2 | 0 | 0 |
-| **Build pass** | Yes | Yes | Yes | Yes |
-| **Data layer executor** | Claude Sonnet | Gemma (local) | Codex (GPT-5) | Codex (GPT-5) |
-| **UI executor** | Claude Sonnet | Gemma + Sonnet fallback | Claude Sonnet | Claude Sonnet |
-| **Codex tasks** | — | — | 3/3 clean | 3/3 clean |
-| **Gemma tasks** | — | 2/4 clean | — | review only |
+| Metric | craft | craft-ace |
+|---|---|---|
+| **Wall time** | 2m 36s | 16m 11s |
+| **Files created** | 10 | 10 |
+| **Fix iterations** | 1 | 2 |
+| **Build pass** | Yes | Yes |
+| **Data layer executor** | Claude Sonnet | Gemma (local) |
+| **UI executor** | Claude Sonnet | Gemma + Sonnet fallback |
+| **Gemma tasks** | — | 2/4 clean |
 
 ### Delegation Ratio
 
 How the 170 lines of code are distributed across executors:
 
-| Task | LOC | craft | craft-ace | craft-duo | craft-squad |
-|---|---|---|---|---|---|
-| Models (types) | 28 | Claude | Gemma | Codex | Codex |
-| Service (API layer) | 28 | Claude | Gemma | Codex | Codex |
-| Queries (data hooks) | 36 | Claude | Gemma | Codex | Codex |
-| Barrel exports | 4 | Claude | Claude | Claude | Claude |
-| UI component | 74 | Claude | Gemma | Claude | Claude |
-| **Claude LOC** | | **170 (100%)** | **4 (2%)** | **78 (46%)** | **78 (46%)** |
-| **Delegated LOC** | | **0** | **166 (98%)** | **92 (54%)** | **92 (54%)** |
+| Task | LOC | craft | craft-ace |
+|---|---|---|---|
+| Models (types) | 28 | Claude | Gemma |
+| Service (API layer) | 28 | Claude | Gemma |
+| Queries (data hooks) | 36 | Claude | Gemma |
+| Barrel exports | 4 | Claude | Claude |
+| UI component | 74 | Claude | Gemma |
+| **Claude LOC** | | **170 (100%)** | **4 (2%)** |
+| **Delegated LOC** | | **0** | **166 (98%)** |
 
 ### Claude Token Economy
 
-| | craft | craft-ace | craft-duo | craft-squad |
-|---|---|---|---|---|
-| **Total Claude tokens** | 24,606 | 38,572 | 61,779 | 45,137 |
-| **Implementation tokens** | ~24K | ~4K | ~30K | ~25K |
-| **Orchestration overhead** | ~1K | ~35K | ~32K | ~20K |
+| | craft | craft-ace |
+|---|---|---|
+| **Total Claude tokens** | 24,606 | 38,572 |
+| **Implementation tokens** | ~24K | ~4K |
+| **Orchestration overhead** | ~1K | ~35K |
 
 | Variant | Claude implementation savings | Quality |
 |---|---|---|
 | **craft** | Baseline | 1 fix iteration |
 | **craft-ace** | **~83% fewer** | 2 fix iterations (minor) |
-| **craft-duo** | ~0%* | 0 fix iterations |
-| **craft-squad** | ~0%* | 0 fix iterations + review |
-
-*\* duo/squad use more total Claude tokens due to orchestration overhead. The savings come from Codex tokens being cheaper and from parallelization on larger features.*
 
 ### How craft-ace Achieves 83% Savings
 
@@ -317,22 +301,13 @@ How the 170 lines of code are distributed across executors:
 |---|---|---|---|
 | **craft** | Day-to-day development. Fast iteration, quick features, bug fixes. Simplest and most reliable. | Fastest (2-3 min). No external dependencies. Slight quality variance (1 fix iteration typical). | None |
 | **craft-ace** | Cost-conscious development. Multiple features, data-heavy work. | ~83% fewer Claude tokens. ~3× slower wall time vs `craft`. Occasional minor fixes. | LM Studio + Qwen3.6 |
-| **craft-duo** | Large features where parallelism matters. 10+ tasks, want wall-time reduction. | Codex produces clean code, but orchestration overhead offsets token savings on small features. | Codex CLI |
-| **craft-local** | High-stakes features. Same as craft + Qwen3.6 reviewing specs, plans, and code. | +30% wall time for review passes. No cost savings — quality investment. | LM Studio + Qwen3.6 |
-| **craft-squad** | Maximum coverage on critical features. All three AIs contribute. | Most thorough but slowest. Local-LLM review may flag false positives on simple features. | Codex CLI + LM Studio |
 
 **Decision flowchart:**
 
 ```
 Need to build something?
-  → Quick fix or small feature?              → craft
-  → Large feature?
-      → Have LM Studio?
-          → Want to save money?              → craft-ace
-          → Want deeper review?              → craft-local
-      → Have Codex CLI?
-          → Want parallel execution?         → craft-duo
-      → Have both? High stakes?              → craft-squad
+  → Quick fix or simple feature?             → craft
+  → Want cost savings + have LM Studio?      → craft-ace
   → Not sure?                                → craft (always works)
 ```
 
@@ -348,14 +323,12 @@ craft-skills/
 ├── skills/
 │   ├── _craft-core/             # Shared pipeline logic (profiles, gating, executors)
 │   ├── craft/SKILL.md           # Base craft pipeline
-│   ├── craft-ace/SKILL.md       # Local LLM implementer variant
-│   ├── craft-duo/SKILL.md       # Codex co-executor variant
-│   ├── craft-local/SKILL.md     # Local LLM review variant
-│   ├── craft-squad/SKILL.md     # All three agents variant
+│   ├── craft-ace/SKILL.md       # Local LLM implementer + reviewer variant
 │   ├── implement/SKILL.md       # Fast pipeline (architect → develop → test)
 │   ├── finalize/SKILL.md        # Post-plan pipeline (develop → test)
+│   ├── finish/SKILL.md          # Integrate completed work (commit, PR, merge, cleanup)
 │   ├── architect/               # Planning (SKILL.md + architect-prompt.md)
-│   ├── develop/                 # Execution (SKILL.md + implementer-prompt.md + codex-prompt.md)
+│   ├── develop/                 # Execution (SKILL.md + implementer-prompt.md)
 │   ├── browser-test/            # Testing (SKILL.md + tester-prompt.md)
 │   ├── debug/SKILL.md
 │   ├── simplify/SKILL.md
@@ -363,7 +336,7 @@ craft-skills/
 │   ├── llm-review/              # Local LLM review reference
 │   ├── graph-explore/           # Knowledge graph reference
 │   └── bootstrap/SKILL.md       # SessionStart auto-trigger
-├── scripts/                     # LLM and Codex dispatch scripts
+├── scripts/                     # LLM dispatch scripts (shared core in _llm_client.py)
 ├── hooks/                       # SessionStart hook
 ├── prompts/
 │   ├── frontend/                # Frontend migration + setup prompts
@@ -385,6 +358,7 @@ craft-skills absorbs proven workflows from [superpowers](https://github.com/obra
 | subagent-driven-development | develop | Fresh agent per task, two-stage review |
 | verification-before-completion | all skills | No completion claims without evidence |
 | systematic-debugging | debug | Four-phase investigation before fixing |
+| finishing-a-development-branch | finish | Structured commit/PR/merge/cleanup options after work is verified |
 
 The `reflect evolve` mode checks the superpowers repo for useful upstream changes and proposes adaptations.
 

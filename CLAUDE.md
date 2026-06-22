@@ -10,7 +10,7 @@ parent only for its cross-cutting rules (git conventions, autonomous-fix discipl
 - **Skills** live in `skills/<name>/SKILL.md`. Wrapper skills are thin delegators to the shared
   policy modules in `skills/_craft-core/` (`core.md`, `profiles.md`, `llm-gating.md`) — edit the
   core module, not each wrapper, for cross-skill behavior. There are
-  20 invocable skills; `_craft-core` is a shared library with no `SKILL.md`.
+  18 invocable skills; `_craft-core` is a shared library with no `SKILL.md`.
 - **Scripts** live in `scripts/`. `scripts/llm-config.sh` is the single source of truth for
   local-LLM config; every `llm-*.sh` sources it. `bench/` holds the A/B harness.
 
