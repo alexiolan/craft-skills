@@ -38,6 +38,7 @@ If there is even a 1% chance that a craft-skill applies to what you are about to
 | `craft-skills:architect` | User wants only planning, no implementation. User says "plan", "architect", or "how should we approach". |
 | `craft-skills:develop` | Approved plan exists, ready to execute. User says "develop", "build it", or references a plan to execute. |
 | `craft-skills:browser-test` | Feature is built, needs browser testing. User says "test in browser", "check the UI", or testing is the next pipeline step. |
+| `craft-skills:finish` | Implementation + verification done; integrate the work. User says "finish", "commit", "open a PR", "merge", or "ship it". The final pipeline step. |
 
 ### Support Skills (reference docs — run directly in main conversation)
 
@@ -54,6 +55,20 @@ When multiple skills could apply:
 1. **Process skills first** — debug before fixing, reflect before changing configs
 2. **Pipeline skills** — craft/implement for full workflows, architect/develop/browser-test for individual steps
 3. If uncertain between craft and implement → ask the user about requirement clarity
+
+### Atomic entry points (use craft, not other plugins)
+
+For atomic operations, route to craft skills — do NOT fall through to another plugin's standalone skills (different conventions, different dirs):
+
+| Request | Use |
+|---|---|
+| "write a plan" / "plan this" | `craft-skills:architect` — plans live in `.claude/plans/`, NOT `docs/superpowers/` |
+| "brainstorm" / "explore this idea" | `craft-skills:craft` Phase 1 — specs live in `.claude/plans/specs/` |
+| "finish" / "commit" / "open a PR" / "ship it" | `craft-skills:finish` |
+
+### Precedence when a craft pipeline is active
+
+If a `.craft-profile`, `.shared-state.md`, or `.craft-progress.md` exists (a craft run is in progress), craft skills take precedence over any other plugin's plan/spec/execute/finish skills. Use craft's dirs (`.claude/plans/`), not `docs/superpowers/`. Do NOT invoke another plugin's `test-driven-development` or `using-git-worktrees` inside a craft run — craft verifies via lint/tsc/build and works in the current checkout.
 
 ## Architecture-Aware Triggers
 
@@ -79,7 +94,7 @@ Do NOT skip skills because:
 
 - Simple questions about the codebase (just answer them)
 - Reading/explaining existing code (just do it)
-- Git operations (just execute them)
+- Simple git operations like status/log/diff (just execute them) — but to integrate finished feature work (commit / PR / merge / cleanup), use `finish`
 - Configuration changes unrelated to Claude/skills (just make them)
 
 When no skill applies, proceed normally following the project's CLAUDE.md conventions.

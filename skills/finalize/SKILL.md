@@ -36,6 +36,8 @@ Summarize:
 - Test results (pass/fail per scenario)
 - Any issues or notes
 
+After reporting, offer `craft-skills:finish` to integrate the work (commit / PR / merge / cleanup).
+
 ## Important
 
 - If Phase 1 fails to build after reasonable attempts, stop and report before starting Phase 2

@@ -16,6 +16,7 @@
 | verification-before-completion | all pipeline skills | Iron law: no completion claims without fresh verification evidence |
 | systematic-debugging | debug | Four phases: root cause, pattern analysis, hypothesis, implementation |
 | using-superpowers | bootstrap | Skill awareness, rationalization prevention, auto-trigger rules |
+| finishing-a-development-branch | finish | Verify clean → present commit/PR/merge/cleanup → execute in current checkout (no worktrees) — added v2, previously dropped |
 
 ## Changelog
 

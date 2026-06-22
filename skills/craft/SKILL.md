@@ -406,6 +406,8 @@ Summarize the full journey:
 - Test results
 - Any open items or future considerations
 
+After reporting, offer to integrate the work: invoke `craft-skills:finish` to commit, open a PR, merge, or clean up the branch (it follows the project's git conventions). Do not push or open a PR without the user's confirmation.
+
 ## Key Principles
 
 - **One question at a time** — don't overwhelm
