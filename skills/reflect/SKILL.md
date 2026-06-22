@@ -84,6 +84,17 @@ Freshness is advisory, not enforced — `reflect` only suggests, the human decid
 
 Discover patterns in how you work and propose improvements to project configuration.
 
+### 2.0 Upstream Sync Check
+
+craft-skills absorbs methodology from the upstream `superpowers` plugin. Before discovering local patterns, check whether a newer upstream version is available:
+
+```bash
+CRAFT_SCRIPTS=$(find ~/.claude/plugins -name "sync-check.sh" -path "*/craft-skills/*" -exec dirname {} \; 2>/dev/null | head -1)
+[ -n "$CRAFT_SCRIPTS" ] && bash "$CRAFT_SCRIPTS/sync-check.sh" || echo "sync-check unavailable — skip"
+```
+
+If it reports a new version, note it: absorbing upstream changes is tracked in the plugin's `references/superpowers-sync.md` (see the changelog there for what's already been adopted).
+
 ### 2.1 Pattern Discovery
 
 Dispatch an agent to perform analysis of the current project:

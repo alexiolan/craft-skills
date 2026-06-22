@@ -11,7 +11,7 @@ The full design-first development pipeline. Collaborative design exploration wit
 
 ## Model Selection Strategy
 
-This pipeline uses a three-tier model strategy to optimize speed, cost, and quality:
+Three-tier model strategy to optimize speed, cost, and quality:
 
 | Tier | Model | Used For | Why |
 |---|---|---|---|
@@ -50,7 +50,7 @@ First action in the pipeline. Write the profile marker so later steps can gate b
 echo -n "claude" > .craft-profile
 ```
 
-This is the base `/craft` profile — Claude only, no Codex, no local LLM. LLM-related steps in this file are gated on this profile and will be skipped. Users who want LLM-assisted review should invoke `/craft-local` instead.
+This is the base `/craft` profile — Claude only, no local LLM. LLM-related steps in this file are gated on this profile and skipped. For LLM-assisted implementation and review, invoke `/craft-ace` instead.
 
 ### 1.1 Explore Context
 
@@ -74,7 +74,7 @@ esac
 
 **Step 2 — Start LLM exploration in background (if available AND profile includes llm):**
 
-Run only if Step 1 returned `LLM_AVAILABLE` (which only happens when the profile includes `llm`). If Step 1 returned `LLM_SKIPPED_BY_PROFILE` or `LLM_UNAVAILABLE`, skip this step.
+Run only if Step 1 returned `LLM_AVAILABLE`. If Step 1 returned `LLM_SKIPPED_BY_PROFILE` or `LLM_UNAVAILABLE`, skip this step.
 
 If eligible, run with Bash tool (`run_in_background: true`, timeout 300000ms). Self-contained profile check for safety:
 
@@ -115,7 +115,7 @@ Load graph MCP tools via ToolSearch (search for "code-review-graph"), then run:
 
 Before detailed questions, assess scope:
 - If the request describes multiple independent subsystems, flag this immediately
-- Help decompose into sub-projects if needed — each gets its own spec → plan → implementation cycle
+- Decompose into sub-projects if needed — each gets its own spec → plan → implementation cycle
 
 ### 1.3 Architecture Analysis
 
@@ -149,7 +149,7 @@ Present the design in sections, scaled to complexity:
 
 ### 1.6.5 Reuse-Index Gate (conditional, non-blocking)
 
-Before writing the spec (which now requires a Prior-Art Scan table — see below), ensure the project's reuse contract exists.
+Before writing the spec (which requires a Prior-Art Scan table — see below), ensure the project's reuse contract exists.
 
 ```bash
 if [ ! -f .claude/reuse-index.md ]; then
@@ -236,13 +236,13 @@ fi
 4. Apply fixes to the spec.
 5. **Stop** — no further review rounds. Move to Step 1.11 (user review).
 
-**Rationale:** Empirically (validated 2026-05-05, n=5 across two specs) Qwen3.6 in review mode is **broad + exploratory** — each pass discovers 4-10 findings, with ~30-40% overlap between consecutive passes on an unchanged input. This is high-recall behavior, not flakiness — single-pass findings are usually real issues that the other pass simply prioritized differently. The "loop until 2 consecutive clean" rule from the Gemma era assumed narrow + stable review (1-2 findings, repeated verbatim) which is the opposite of how Qwen behaves. With the new pattern: 2 passes ≈ 2-3 minutes wall time, predictable, and uses Qwen's discovery breadth as a feature rather than fighting it. Adding `security/safety` to the review prompt catches SSRF / injection / DoS issues in the spec phase, where they're cheapest to fix.
+**Rationale:** Empirically (validated 2026-05-05, n=5 across two specs) Qwen3.6 in review mode is **broad + exploratory** — each pass discovers 4-10 findings, with ~30-40% overlap between consecutive passes on an unchanged input. This is high-recall behavior, not flakiness — single-pass findings are usually real issues the other pass prioritized differently. The old "loop until 2 consecutive clean" rule assumed narrow + stable review (1-2 findings, repeated verbatim), the opposite of how Qwen behaves. The 2-pass pattern takes ≈2-3 minutes wall time, is predictable, and uses Qwen's discovery breadth as a feature. Adding `security/safety` to the prompt catches SSRF / injection / DoS issues in the spec phase, where they're cheapest to fix.
 
 After the loop completes, skip directly to Step 1.11 (user review). Do NOT dispatch the opus agent or the parallel LLM review — Qwen3.6 handles both roles.
 
 For all other profiles, proceed with the existing behavior below.
 
-Spawn a fresh agent (**code-reviewer type, opus model**) to review the spec with zero prior context. The agent has no knowledge of the brainstorming conversation, so it reviews the spec purely on its own merits against the codebase and backend contracts.
+Spawn a fresh agent (**code-reviewer type, opus model**) to review the spec with zero prior context. With no knowledge of the brainstorming conversation, it reviews the spec purely on its own merits against the codebase and backend contracts.
 
 Provide the agent with:
 - The spec file path
@@ -273,7 +273,7 @@ esac
 Do NOT unload — more LLM steps may follow.
 
 After receiving the review(s):
-1. **Triage findings** — not everything flagged is actually wrong (the reviewer lacks conversation context). Evaluate each finding against what was discussed with the user.
+1. **Triage findings** — the reviewer lacks conversation context, so not everything flagged is wrong. Evaluate each against what was discussed with the user.
 2. **Fix confirmed issues** in the spec.
 3. **Ask the user** about any findings that require a product decision.
 
@@ -405,6 +405,8 @@ Summarize the full journey:
 - Files created/modified during implementation
 - Test results
 - Any open items or future considerations
+
+After reporting, offer to integrate the work: invoke `craft-skills:finish` to commit, open a PR, merge, or clean up the branch (follows the project's git conventions). Do not push or open a PR without the user's confirmation.
 
 ## Key Principles
 

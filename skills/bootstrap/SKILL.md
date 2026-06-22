@@ -32,14 +32,13 @@ If there is even a 1% chance that a craft-skill applies to what you are about to
 | Skill | Trigger Conditions |
 |---|---|
 | `craft-skills:craft` | Default craft pipeline (Claude only, no external deps). Use when requirements need deep exploration and you want the simplest, most reliable path. |
-| `craft-skills:craft-duo` | Craft with Codex as a co-executor for data-layer tasks. Use when you want cost relief and have Codex CLI installed. |
-| `craft-skills:craft-local` | Craft with LM Studio for supplementary LLM review. Use when you want deeper review and have LM Studio running. Preserves pre-1.1 craft behavior. |
-| `craft-skills:craft-squad` | Craft with all three AIs: Claude + Codex + local LLM. Power-user mode. Optionally runs Codex adversarial review if codex-plugin-cc is installed. |
+| `craft-skills:craft-ace` | Craft with the local LLM (Qwen3.6) implementing and reviewing, Claude orchestrating. Use for cost savings when LM Studio is running. |
 | `craft-skills:implement` | New feature with clear requirements. User says "implement", provides a prompt file number, or gives clear feature description. |
 | `craft-skills:finalize` | Plan already exists (from brainstorming or architect). User says "finalize", "execute the plan", or references an existing plan file. |
 | `craft-skills:architect` | User wants only planning, no implementation. User says "plan", "architect", or "how should we approach". |
 | `craft-skills:develop` | Approved plan exists, ready to execute. User says "develop", "build it", or references a plan to execute. |
 | `craft-skills:browser-test` | Feature is built, needs browser testing. User says "test in browser", "check the UI", or testing is the next pipeline step. |
+| `craft-skills:finish` | Implementation + verification done; integrate the work. User says "finish", "commit", "open a PR", "merge", or "ship it". The final pipeline step. |
 
 ### Support Skills (reference docs — run directly in main conversation)
 
@@ -57,13 +56,19 @@ When multiple skills could apply:
 2. **Pipeline skills** — craft/implement for full workflows, architect/develop/browser-test for individual steps
 3. If uncertain between craft and implement → ask the user about requirement clarity
 
-## Codex Context Setup
+### Atomic entry points (use craft, not other plugins)
 
-If the project uses `/craft-duo` or `/craft-squad` (profiles that include Codex), an `AGENTS.md` file must exist at the project root. Codex reads it the same way Claude reads `CLAUDE.md`.
+For atomic operations, route to craft skills — do NOT fall through to another plugin's standalone skills (different conventions, different dirs):
 
-The `develop` skill regenerates `AGENTS.md` from `CLAUDE.md` automatically in its Step 0 pre-flight check whenever a codex profile is active, if `AGENTS.md` is missing or older than `CLAUDE.md`. This keeps the two files in sync without manual intervention. The generator lives at `scripts/sync-agents-md.sh` and is idempotent.
+| Request | Use |
+|---|---|
+| "write a plan" / "plan this" | `craft-skills:architect` — plans live in `.claude/plans/`, NOT `docs/superpowers/` |
+| "brainstorm" / "explore this idea" | `craft-skills:craft` Phase 1 — specs live in `.claude/plans/specs/` |
+| "finish" / "commit" / "open a PR" / "ship it" | `craft-skills:finish` |
 
-Users who only use `/craft` or `/craft-local` can ignore `AGENTS.md`; it is harmless if present.
+### Precedence when a craft pipeline is active
+
+If a `.craft-profile`, `.shared-state.md`, or `.craft-progress.md` exists (a craft run is in progress), craft skills take precedence over any other plugin's plan/spec/execute/finish skills. Use craft's dirs (`.claude/plans/`), not `docs/superpowers/`. Do NOT invoke another plugin's `test-driven-development` or `using-git-worktrees` inside a craft run — craft verifies via lint/tsc/build and works in the current checkout.
 
 ## Architecture-Aware Triggers
 
@@ -89,7 +94,7 @@ Do NOT skip skills because:
 
 - Simple questions about the codebase (just answer them)
 - Reading/explaining existing code (just do it)
-- Git operations (just execute them)
+- Simple git operations like status/log/diff (just execute them) — but to integrate finished feature work (commit / PR / merge / cleanup), use `finish`
 - Configuration changes unrelated to Claude/skills (just make them)
 
 When no skill applies, proceed normally following the project's CLAUDE.md conventions.

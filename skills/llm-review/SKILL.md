@@ -1,6 +1,6 @@
 ---
 name: llm-review
-description: "Dispatch as a haiku agent to run local LLM tasks. Handles the full lifecycle: availability check, model loading, script execution, result collection, and model unloading. Other skills should dispatch this as an agent rather than running LLM bash commands directly."
+description: "Reference for local-LLM scripts. Calling skills run the bash commands inline in the main conversation — no dedicated agents. Covers the availability check, model loading, script execution, and unloading lifecycle."
 ---
 
 # LLM Review
@@ -19,8 +19,8 @@ Each calling skill has the exact commands inline. This skill serves as the detai
 
 **Task types:**
 - `explore "<task>" <working-directory>` — Autonomous investigation (LLM reads files itself, saves the most tokens)
-- `review <file-path> "<focus>"` — Single file review with thinking mode
-- `analyze "<task>" <file1> <file2> ...` — Multi-file analysis
+- `review <file> "<focus>"` — Single-file review (focus positional)
+- `review <file1> <file2> ... --focus "<focus>"` — Multi-file review (use `--analyze "<task>" <files...>` for task-framed analysis; absorbs the old `analyze`)
 
 ## Input
 
@@ -56,14 +56,12 @@ If `LLM_UNAVAILABLE`, return: "LLM_UNAVAILABLE: LM Studio server not running."
 
 Choose the script based on task type:
 
-**review** — file content passed to LLM with thinking mode:
+**review** — file content(s) passed to LLM with thinking mode:
 ```bash
+# single file (focus positional)
 bash "$CRAFT_SCRIPTS/llm-review.sh" <file-path> "<focus>"
-```
-
-**analyze** — multiple files analyzed together:
-```bash
-bash "$CRAFT_SCRIPTS/llm-analyze.sh" "<task>" <file1> <file2> ...
+# multiple files (focus as a flag; --analyze "<task>" <files> for task-framed analysis)
+bash "$CRAFT_SCRIPTS/llm-review.sh" <file1> <file2> ... --focus "<focus>"
 ```
 
 **explore** — autonomous agent with file access tools (saves the most tokens):
@@ -98,7 +96,7 @@ Return the triaged findings to the caller. Be concise — the caller will triage
 | Variable | Default | Description |
 |---|---|---|
 | `LLM_URL` | `http://127.0.0.1:1234` | LM Studio server URL |
-| `LLM_MODEL` | `qwen/qwen3.5-35b-a3b` | Model identifier |
+| `LLM_MODEL` | `qwen3.6-35b-a3b` | Model identifier |
 
 ## Notes
 

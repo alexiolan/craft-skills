@@ -98,7 +98,7 @@ Wait for both agents to complete. Pass their findings to the architect agent in 
 
 ### Step 0.5: Reuse-Index Gate (conditional, non-blocking)
 
-The architect's plan will require a Prior-Art Scan table against the project's shared surface (Step 2). A pre-generated `.claude/reuse-index.md` makes that scan cheap and reliable; without one, agents fall back to ad-hoc grep and miss more.
+The architect's plan requires a Prior-Art Scan table against the project's shared surface (Step 2). A pre-generated `.claude/reuse-index.md` makes that scan cheap and reliable; without one, agents fall back to ad-hoc grep and miss more.
 
 ```bash
 if [ ! -f .claude/reuse-index.md ]; then
@@ -109,7 +109,7 @@ fi
 ```
 
 - `REUSE_INDEX_PRESENT` → continue to Step 1.
-- `REUSE_INDEX_MISSING` → invoke `craft-skills:reuse-index` via the Skill tool. It auto-detects the project's shared directory (asks if it can't), scans exported symbols, and writes `.claude/reuse-index.md`. Non-blocking — the pipeline continues even if generation is skipped. One-time-per-project cost; mirrors the `aesthetic-direction` pattern.
+- `REUSE_INDEX_MISSING` → invoke `craft-skills:reuse-index` via the Skill tool. It auto-detects the project's shared directory (asks if it can't), scans exported symbols, and writes `.claude/reuse-index.md`. Non-blocking — the pipeline continues even if skipped. One-time-per-project cost; mirrors the `aesthetic-direction` pattern.
 
 **Fallback:** if `reuse-index` skill is unavailable OR the user skips the auto-detection prompt, continue without it. The Prior-Art Scan table in Step 2 will rely on ad-hoc searches.
 
@@ -133,7 +133,7 @@ Relay any clarification questions the architect raises to the user. Wait for ans
 
 ### Step 1.5: Design-Layer Gate (conditional, deterministic)
 
-This step replaces the older ambient "UI/UX plan review." Instead of opportunistic skill auto-triggering, the design-layer runs explicitly and deterministically — only when the plan touches UI, with transparent gating on solo vs combined mode.
+The design-layer runs explicitly and deterministically — only when the plan touches UI, with transparent gating on solo vs combined mode.
 
 **1.5a — Does the plan touch UI?**
 
@@ -150,7 +150,7 @@ fi
 ```
 
 - `AESTHETIC_PRESENT` → continue to 1.5c
-- `AESTHETIC_MISSING` → invoke `craft-skills:aesthetic-direction` via the Skill tool. It generates `.claude/aesthetic-direction.md` non-blockingly and returns. This is a one-time-per-project cost.
+- `AESTHETIC_MISSING` → invoke `craft-skills:aesthetic-direction` via the Skill tool. It generates `.claude/aesthetic-direction.md` non-blockingly and returns. One-time-per-project cost.
 
 **1.5c — Generate UX brief:**
 
@@ -192,6 +192,6 @@ Ask the user for approval:
 
 ### Step 3: Save Plan
 
-Save the approved plan to `.claude/plans/YYYY-MM-DD-{feature-name}.md` and report the path.
+Save the approved plan to `.claude/plans/YYYY-MM-DD-{feature-name}.md` (create the dir first if needed: `mkdir -p .claude/plans`) and report the path.
 
-The plan is now ready for `craft-skills:develop` or `craft-skills:finalize`.
+The plan is ready for `craft-skills:develop` or `craft-skills:finalize`.

@@ -1,12 +1,11 @@
 # Craft Core Pipeline (reference)
 
-This directory contains the shared pipeline logic for the `craft` family of skills (`/craft`, `/craft-duo`, `/craft-local`, `/craft-squad`). Wrapper skills write a profile value to `.craft-profile` and then follow the pipeline defined here.
+This directory contains the shared pipeline logic for the `craft` family of skills (`/craft`, `/craft-ace`). Wrapper skills write a profile value to `.craft-profile` and then follow the pipeline defined here.
 
 ## Files in this directory
 
 - `profiles.md` — profile definitions, `.craft-profile` protocol, gating helpers
 - `llm-gating.md` — where and how local LLM steps are skipped per profile
-- `codex-executor.md` — Codex dispatch reference used by `develop`
 - `core.md` — this file (pipeline index)
 
 ## Pipeline phases
@@ -21,16 +20,14 @@ The craft pipeline has five phases. All wrappers run the same phases; profile ga
 
 ## Profile-gated substeps (summary)
 
-| Phase / Step | `claude` | `claude+codex` | `claude+llm` | `claude+codex+llm` |
-|---|---|---|---|---|
-| 1.1 LLM pre-exploration | skip | skip | run | run |
-| 1.10 LLM spec review | skip | skip | run | run |
-| 2.4 LLM plan review | skip | skip | run | run |
-| 3 Data layer dispatch | Claude sonnet | **Codex** | Claude sonnet | **Codex** |
-| 3 UI dispatch | Claude sonnet | Claude sonnet | Claude sonnet | Claude sonnet |
-| 3 Integration dispatch | Claude opus | Claude opus | Claude opus | Claude opus |
-| 3.5 LLM post-develop review | skip | skip | run | run |
-| 3.5 Codex adversarial review | skip | run (if plugin installed) | skip | run (if plugin installed) |
+| Phase / Step | `claude` | `claude+ace` |
+|---|---|---|
+| 1.10 LLM spec review | skip | run |
+| 2.4 LLM plan review | skip | run |
+| 3 Data layer dispatch | Claude sonnet | Qwen3.6 |
+| 3 UI dispatch | Claude sonnet | Qwen3.6 → Sonnet |
+| 3 Integration dispatch | Claude opus | Claude opus |
+| 3.5 LLM post-develop review | skip | run |
 
 ## Graph tools (always on)
 

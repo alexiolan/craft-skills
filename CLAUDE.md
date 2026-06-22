@@ -8,14 +8,11 @@ parent only for its cross-cutting rules (git conventions, autonomous-fix discipl
 ## Architecture
 
 - **Skills** live in `skills/<name>/SKILL.md`. Wrapper skills are thin delegators to the shared
-  policy modules in `skills/_craft-core/` (`core.md`, `profiles.md`, `codex-executor.md`,
-  `llm-gating.md`) — edit the core module, not each wrapper, for cross-skill behavior. There are
-  20 invocable skills; `_craft-core` is a shared library with no `SKILL.md`.
+  policy modules in `skills/_craft-core/` (`core.md`, `profiles.md`, `llm-gating.md`) — edit the
+  core module, not each wrapper, for cross-skill behavior. There are
+  18 invocable skills; `_craft-core` is a shared library with no `SKILL.md`.
 - **Scripts** live in `scripts/`. `scripts/llm-config.sh` is the single source of truth for
   local-LLM config; every `llm-*.sh` sources it. `bench/` holds the A/B harness.
-- **`AGENTS.md` is GENERATED from this file** by `scripts/sync-agents-md.sh` (composes a Codex
-  preamble + the parent CLAUDE.md + this file). **Do not hand-edit `AGENTS.md`** — edit this file
-  and re-run `scripts/sync-agents-md.sh <project-root>`.
 
 ## Hard rules (learned the hard way)
 
@@ -34,7 +31,7 @@ parent only for its cross-cutting rules (git conventions, autonomous-fix discipl
   consolidation**, not the Gemma-era "loop until N clean rounds."
 - **Empty-content fallback:** every `llm-*.sh` that parses a completion must fall back to
   `reasoning_content` when `content` is empty (MLX/Qwen bug). Present in `llm-implement.sh`,
-  `llm-review.sh`, `llm-analyze.sh`, `llm-agent.sh` — replicate it in any new script.
+  `llm-review.sh`, `llm-agent.sh` — now centralized in `scripts/_llm_client.py`.
 - **Config override chain** (resolved in this order): env var → gitignored
   `scripts/llm-config.user.sh` → committed defaults. `llm_ensure_loaded()` only runs `lms load`
   when `LLM_URL` is the default localhost:1234 endpoint (host-check guard).

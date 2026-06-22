@@ -8,9 +8,6 @@
 .shared-state.md
 .craft-profile
 .llm-task-*.txt
-.codex-prompt-*.txt
-.codex-output-*.json
-AGENTS.md
 node_modules/
 
 # Local benchmarking infra (contains hardcoded paths)
