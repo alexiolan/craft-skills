@@ -299,6 +299,9 @@ Break into bite-sized tasks (2-5 minutes each):
 - Complete code — no placeholders
 - Specify parallel vs sequential execution
 - Data layer first → UI components (parallel) → integration last
+- Carry a **Global Constraints** block at the plan top — feature-wide exact values (version floors, naming/copy, exact strings) copied verbatim, binding every task
+- Each task declares its **Interfaces** (Consumes / Produces, exact signatures) so parallel agents code against contracts, not `.shared-state.md` timing
+- **Right-size:** fold setup/config/docs into the task that needs them; split only where a reviewer could reject one task while accepting its neighbor
 
 ### 2.3 Plan Self-Review
 

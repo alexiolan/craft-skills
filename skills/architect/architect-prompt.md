@@ -90,6 +90,15 @@ Your plans MUST include:
 - Data flow design
 - State management approach
 
+## Global Constraints
+
+Project- and feature-wide rules that bind EVERY task below. Copy exact values verbatim from the spec and CLAUDE.md — one line each. Every task's requirements implicitly include this section; an implementer who sees only their own task must still obey these.
+
+- [e.g. Min package version: `@tanstack/react-form@^1.x`]
+- [e.g. All new enums use SCREAMING_SNAKE values; label maps live in `data/enums/`]
+- [e.g. Exact copy string: "Pricing unavailable" — do not paraphrase]
+- [e.g. No cross-domain imports; shared code goes to `src/domain/shared/`]
+
 ## Prior-Art Scan (MANDATORY)
 
 For every new type, enum, helper function, util, hook, component, or shared constant the plan introduces, you MUST record a row in the table below BEFORE approving the plan. A plan without this table — or with new concepts missing from it — is incomplete.
@@ -112,10 +121,17 @@ Common false-negative traps: date formatting, HTTP clients, toast/notification p
 - [ ] Endpoints need to be created first
 - [ ] Mock data needed for development
 
+## Task Right-Sizing
+
+A task is the smallest unit that carries its own verification cycle and is worth a fresh reviewer's pass. When drawing task boundaries: fold setup, config, scaffolding, and docs into the task whose deliverable needs them; split only where the integration review could meaningfully reject one task while accepting its neighbor. Each task ends with an independently verifiable deliverable (lint + tsc clean, or a passing check).
+
 ## Detailed Implementation Steps
+
+Each phase below MUST declare its **Interfaces** — exact signatures it consumes from and produces for sibling tasks. Copy signatures verbatim (never "the type from Phase 2"): a parallel implementer who sees ONLY its own task codes against neighbors from this block, because sibling tasks may not have written `.shared-state.md` yet when this one runs.
 
 ### Phase 1: Data Layer
 **Objective:** [Clear goal]
+**Interfaces (Consumes / Produces):** [exact exported names + signatures + file paths]
 **Files to create/modify:**
 - [ ] Types and interfaces
 - [ ] Service/infrastructure layer
@@ -124,6 +140,7 @@ Common false-negative traps: date formatting, HTTP clients, toast/notification p
 
 ### Phase 2: UI / Feature Components
 **Objective:** [Clear goal]
+**Interfaces (Consumes / Produces):** [exact exported names + signatures + file paths]
 **Files to create/modify:**
 - [ ] Feature components
 - [ ] Reusable UI components
@@ -131,6 +148,7 @@ Common false-negative traps: date formatting, HTTP clients, toast/notification p
 
 ### Phase 3: Routing & Integration
 **Objective:** [Clear goal]
+**Interfaces (Consumes / Produces):** [exact exported names + signatures + file paths]
 **Files to create/modify:**
 - [ ] Route definitions / endpoint wiring
 - [ ] Navigation / configuration updates
