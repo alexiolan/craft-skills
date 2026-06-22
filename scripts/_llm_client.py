@@ -237,6 +237,9 @@ def make_executor(workdir, *, allowed_files=None, files_written=None, get_total=
                     files_written.append(rel_path)
                 return f"OK: wrote {len(args['content'])} chars to {rel_path}"
 
+            else:
+                return f"Error: unknown tool '{name}' — use only the provided tools."
+
         except Exception as e:
             return f"Error: {e}"
 
@@ -384,7 +387,7 @@ def chat_loop(messages, tools, execute_tool, metrics, *, max_tokens_env,
         for tc in tool_calls:
             fn_name = tc["function"]["name"]
             fn_args = _tool_args(tc)
-            result = execute_tool(fn_name, fn_args)
+            result = execute_tool(fn_name, fn_args) or ""
             if total_ref is not None:
                 total_ref[0] += len(result)
             metrics["tool_calls"][fn_name] = metrics["tool_calls"].get(fn_name, 0) + 1
