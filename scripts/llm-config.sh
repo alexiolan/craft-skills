@@ -72,7 +72,7 @@ export LLM_MAX_TOKENS_REVIEW="${LLM_MAX_TOKENS_REVIEW:-65536}"
 export LLM_MAX_TOKENS_ANALYZE="${LLM_MAX_TOKENS_ANALYZE:-65536}"
 
 # --- Derived values ----------------------------------------------------------
-# Short model name for grep matching (e.g., "google/gemma-4-26b-a4b" → "gemma-4-26b-a4b")
+# Short model name for grep matching (e.g., "lmstudio-community/qwen3.6-35b-a3b" → "qwen3.6-35b-a3b")
 export LLM_MODEL_SHORT=$(echo "$LLM_MODEL" | sed 's|.*/||')
 
 # --- Helpers ----------------------------------------------------------------
